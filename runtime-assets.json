@@ -1,21 +1,13 @@
 {
   "entry": "index.html",
-  "generated": "2026-08-04",
-  "runtimeAssets": [
-    "manifest.webmanifest",
-    "icon.svg",
-    "icons/icon-192.png",
-    "icons/icon-512.png",
-    "icons/icon-maskable-512.png",
-    "icons/apple-touch-icon.png",
-    "final.css",
-    "polish.css",
-    "enhancements.css",
-    "navigation-fix.css",
-    "tool-experience.css",
-    "tool-quality.css",
-    "image-base64.css",
-    "qr-enhanced.css",
+  "startup": [
+    "index.html"
+  ],
+  "onDemand": [
+    "runtime.9dcc0230eb47.js",
+    "tools.5db68bf861f3.css"
+  ],
+  "sourceScripts": [
     "final.js",
     "tools-extra.js",
     "enhancements.js",
@@ -26,17 +18,22 @@
     "tool-quality.js",
     "image-base64.js",
     "qr-enhanced.js",
-    "tool-experience.js",
     "image-studio-v2.js",
+    "long-image-stitch.js",
+    "vps-carpool-calculators.js",
     "image-target-workbench.js",
-    "image-studio-ux-v3.js"
+    "image-studio-ux-v3.js",
+    "tool-experience.js"
   ],
-  "codecs": [
-    "vendor/jsquash-browser/jpeg.js",
-    "vendor/jsquash-browser/mozjpeg_enc.wasm",
-    "vendor/oxipng/index.js",
-    "vendor/oxipng/squoosh_oxipng.js",
-    "vendor/oxipng/squoosh_oxipng_bg.wasm"
+  "sourceStyles": [
+    "final.css",
+    "polish.css",
+    "enhancements.css",
+    "navigation-fix.css",
+    "tool-experience.css",
+    "tool-quality.css",
+    "image-base64.css",
+    "qr-enhanced.css"
   ],
-  "policy": "All runtime dependencies are repository-local. No CDN runtime imports."
+  "policy": "Local static assets; no homepage fetch, CDN, framework, or service worker."
 }

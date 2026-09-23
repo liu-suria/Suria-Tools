@@ -364,7 +364,7 @@
 
   patchTools();
 
-  document.addEventListener('DOMContentLoaded',()=>{
+  document.addEventListener('suria:ready',()=>{
     improveHomeCards();
     improveSearch();
     const observer=new MutationObserver(()=>improveHomeCards());

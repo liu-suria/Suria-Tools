@@ -26,3 +26,12 @@
 /vendor/oxipng/*.wasm
   Content-Type: application/wasm
   Cache-Control: public, max-age=31536000, immutable
+
+/runtime.*.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/tools.*.css
+  Cache-Control: public, max-age=31536000, immutable
+
+/
+  Cache-Control: no-cache

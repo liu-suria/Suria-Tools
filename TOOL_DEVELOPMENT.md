@@ -1,52 +1,18 @@
-# Suria Tools 扩展说明
+# 工具维护
 
-当前站点采用稳定核心与工具注册模块分离的结构：
+现有工具注册方式不变，`tools-extra.js` 中可使用 `X(id, category, icon, name, description, keywords, render)` 添加工具。
 
-- `index.html`：固定页面骨架及第三方浏览器库
-- `final.css`：统一视觉、桌面端和移动端布局
-- `final.js`：首页、搜索、分类、收藏、最近使用、常用算法、工作台、PWA 注册及首批工具
-- `tools-extra.js`：后续工具扩展模块
-- `sw.js`：离线缓存清单
+修改后运行：
 
-## 新增工具
-
-在 `tools-extra.js` 中调用 `X()` 注册：
-
-```js
-X(
-  'tool-id',
-  '文本工具',
-  '图标',
-  '工具名称',
-  '一句话说明',
-  '中文 英文 搜索关键词',
-  renderTool
-);
-
-function renderTool(container) {
-  container.innerHTML = '<div class="panel">工具界面</div>';
-}
+```sh
+node scripts/build.mjs
+node --check home.js
 ```
 
-注册后会自动获得：
+构建时执行工具注册源码生成目录，不执行工具页面或业务处理。新注册模块需要加进 `scripts/build.mjs` 的 `js` 列表；有意触碰页面的模块应排除出构建时的注册执行列表。
 
-- 分类导航
-- 全局搜索
-- 收藏
-- 最近使用
-- 我的常用
-- 加入工作台
-- URL 直达参数
-- 手机端布局
-- 深色模式
+`index.html`、`tool-catalog.json`、`runtime-assets.json`、`runtime.<hash>.js` 和 `tools.<hash>.css` 是生成文件。不要直接编辑，也不要单独修改旧脚本后漏掉构建。部署上传整个仓库静态内容，不需要服务端运行 Node。
 
-不需要修改首页、导航或本地存储逻辑。
+工具运行时在首次点击时加载，随后调用 `window.startSuriaTools()`；工具页面增强监听 `suria:ready`。不要依赖已经发生的 `DOMContentLoaded` 来初始化按需脚本。
 
-## 发布前检查
-
-```bash
-node --check final.js
-node --check tools-extra.js
-```
-
-新增静态文件时，需要同时加入 `sw.js` 的 `ASSETS` 数组并更新缓存版本号。仅新增普通工具逻辑时，修改 `tools-extra.js` 即可。
+发布前应检查首页不请求工具包、搜索/收藏/主题、URL 直达/前进后退、移动端布局、工具初始化，以及至少一个文本处理与一个图片处理流程。新工具依赖应保持本地且按需加载。

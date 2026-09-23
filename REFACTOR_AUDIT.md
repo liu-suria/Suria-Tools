@@ -1,65 +1,41 @@
-# Suria Tools 重构审计
+# Suria Tools 轻量重构验收（2026-09-23）
 
-- 单一入口：`index.html`
-- 图片编码入口：`image-codec-tools.js`
-- 编码器仅保留：`vendor/jsquash-browser/`
-- 已移除 Service Worker
-- 运行依赖均为仓库本地资源
-- 启动资源清单：`runtime-assets.json`
+## 改动
 
-## 当前文件
+首页改为预生成静态目录，81 个工具的名称、介绍、分类、搜索词由现有注册源码自动生成。首页 HTML 内联样式与轻量交互；工具包和完整工具样式在第一次打开工具时加载。原工具功能和本地数据键保留。没有添加框架、第三方构建依赖、接口或 Service Worker。
 
-- `.github/workflows/refactor-clean.yml`
-- `.github/workflows/vendor-dependencies.yml`
-- `.refactor-clean-trigger`
-- `README.md`
-- `TOOL_DEVELOPMENT.md`
-- `bootstrap.js`
-- `category-order.js`
-- `docs/runtime-dependencies.md`
-- `enhancements.css`
-- `enhancements.js`
-- `final.css`
-- `final.js`
-- `home-fix.js`
-- `icon.svg`
-- `icons/apple-touch-icon.png`
-- `icons/icon-192.png`
-- `icons/icon-512.png`
-- `icons/icon-maskable-512.png`
-- `image-base64.css`
-- `image-base64.js`
-- `image-codec-tools.js`
-- `image-target-tools.css`
-- `index.html`
-- `manifest.webmanifest`
-- `navigation-fix.css`
-- `navigation-fix.js`
-- `polish.css`
-- `polish.js`
-- `qr-enhanced.css`
-- `qr-enhanced.js`
-- `recent-section.js`
-- `robots.txt`
-- `runtime-assets.json`
-- `sitemap.xml`
-- `stability.js`
-- `tool-experience.css`
-- `tool-experience.js`
-- `tool-quality.css`
-- `tool-quality.js`
-- `tools-extra.js`
-- `vendor/README.md`
-- `vendor/js-yaml.min.js`
-- `vendor/jsQR.min.js`
-- `vendor/jsquash-browser/jpeg.js`
-- `vendor/jsquash-browser/mozjpeg_enc.wasm`
-- `vendor/jsquash-browser/webp.js`
-- `vendor/jsquash-browser/webp_enc.wasm`
-- `vendor/jsquash-browser/webp_enc_simd.wasm`
-- `vendor/licenses/js-yaml-MIT.txt`
-- `vendor/licenses/jsQR-Apache-2.0.txt`
-- `vendor/licenses/marked-MIT.txt`
-- `vendor/licenses/qrcode-MIT.txt`
-- `vendor/marked.min.js`
-- `vendor/qrcode.min.js`
+首次打开工具会加载一个完整工具包（约 255 KB，未压缩），之后页面内切换无需重复下载；工具专用的 vendor 库和 WASM 仍按需加载。这一轮重点优化首页，没有把 81 个工具分别拆包。
+
+## 体积与请求
+
+| 指标 | 重构前 | 重构后 |
+| --- | ---: | ---: |
+| 首页 HTML + JS + CSS（未压缩） | 302,623 B | 72,600 B |
+| 首屏外部脚本 | 16 | 0 |
+| 首屏外部样式 | 8 | 0 |
+| 首页 gzip 估算 | — | 16,921 B |
+| 目录工具数 | 81 | 81 |
+
+主体体积减少约 76%。图标与 manifest 不计入主体；浏览器确认这两项仍会请求。gzip 数字使用 Node zlib 计算，实际服务器须启用压缩。
+
+## 浏览器验证
+
+在本地 `http://127.0.0.1:8765/`、Ego Chromium 中：
+
+- 首页没有 JS/CSS 网络请求；搜索只匹配一个 JSON 格式化工具，无额外请求；收藏保存成功。
+- 81/81 个工具完成初始化，没有工具初始化错误卡片。这是入口冒烟检查，不代表每个工具的所有算法全部验收。
+- JSON 格式化执行成功。
+- `?tool=long-image-stitch` 直达显示拼图工作台与上传输入；返回后完整目录仍有 81 个工具。
+- 人为阻断工具包后显示重试入口；解除阻断后重试成功，浏览器返回可恢复 JSON 工具。
+- 390 px 移动视口下文档宽度 390 px，无横向溢出；语义树可见移动导航、搜索、收藏和最近使用。
+- 图片旋转工具成功读取 32×24 PNG，旋转后成功下载 24×32 PNG，已读取文件头确认尺寸。
+
+限速冷加载：关闭该测试页缓存，模拟 10 Mbps 下行、80 ms 延迟，首页 load 事件分别为 245.8 / 157.2 / 176.7 ms。未启用 HTTP gzip，本地服务器直接传输 HTML。该数据是模拟条件下的导航完成时间，不是线上 SLA，也不是 LCP。
+
+浏览器未提供 paint entries，截图接口超时；本次不能提供 FCP/LCP 或截图视觉验收结论。布局验证使用 DOM、语义树和视口尺寸。
+
+## 状态与维护
+
+本记录为正式推送前的本地验收结果。线上部署状态、缓存头、压缩和实际地区网络表现需发布后单独核验。
+
+修改源码后执行 `node scripts/build.mjs`；生成的文件可直接静态托管。内容哈希资源可长期缓存；首页重新验证。代码相对路径保留在仓库根目录，图片编码器继续使用原路径。
