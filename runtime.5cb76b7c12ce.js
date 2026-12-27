@@ -1,10 +1,13 @@
 'use strict';
 document.currentScript.suria = ({MAX_FILE_BYTES,formatBytes,esc,copy,download,panel,textButtons,countLines,zipStore,xText,q,qa,dateInput,setResult}) => {
 const safe = (n) => (n || 'image').replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|]+/g, '-');
-const extOf = (f) => {
-  const e = (f?.name?.match(/\.([^.]+)$/) || [])[1]?.toLowerCase();
-  return e === 'jpeg' ? 'jpg' : e || 'png';
+const extOf = (blob) => {
+  const extension = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[blob.type];
+  if (!extension) throw new Error('无法识别导出格式，请更换格式后重试');
+  return extension;
 };
+const MAX_SIDE = 12000;
+const MAX_PIXELS = 24_000_000;
 const mimeOf = (f) => (f?.type === 'image/jpeg' ? 'image/jpeg' : 'image/png');
 const createCanvas = (w, h) => {
   const c = document.createElement('canvas');
@@ -84,15 +87,20 @@ async function cropJpeg(canvas) {
 }
 
 // Selection can change before decoding completes. Only the current selection may paint.
-function bindImageInput(root, onReady, invalidate, onError = toast) {
+function bindImageInput(root, onReady, invalidate, onError = toast, accepts = () => true) {
   const input = root.querySelector('#f');
   let selection = 0;
+  input.addEventListener('file-rejected', () => {
+    selection++;
+    invalidate();
+  });
   input.onchange = async () => {
     const current = ++selection;
     const file = input.files[0];
     const isCurrent = () => root.isConnected && current === selection && input.files[0] === file;
     invalidate();
     if (!file) return;
+    if (!accepts(file)) return onError('请选择 JPG、PNG 或 WebP 图片');
     try {
       const image = await loadImageFile(file);
       if (isCurrent()) await onReady(file, image, isCurrent);

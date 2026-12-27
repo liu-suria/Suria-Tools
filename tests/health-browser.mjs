@@ -6,6 +6,18 @@ export async function verifyHealth(page, base) {
     await page.goto(base + '?tool=' + id);
     await page.waitForSelector('.ux-tool-toolbar');
   };
+  const load = async () => {
+    await open('image-workbench');
+    const data = await page.evaluate(() => document.createElement('canvas').toDataURL('image/webp').split(',')[1]);
+    await page.setInputFiles('#f', { name: 'test.webp', mimeType: 'image/webp', buffer: Buffer.from(data, 'base64') });
+    await page.waitForSelector('#go:enabled');
+    await page.uncheck('#editCompress');
+  };
+  const generate = async () => {
+    await load();
+    await page.click('#go');
+    await page.waitForSelector('#dl:visible');
+  };
   await test('mobile navigation follows viewport and returns focus', async () => {
     await page.goto(base);
     for (const width of [1440, 1280, 1024, 768, 390]) {
@@ -37,6 +49,50 @@ export async function verifyHealth(page, base) {
       assert.ok(await page.isDisabled('#target'));
       await page.check('#editCompress');
       assert.equal(await page.inputValue('#target'), '321');
+    }
+  });
+  await test('WebP defaults to PNG and releases its preview on edit', async () => {
+    await generate();
+    const download = page.waitForEvent('download');
+    await page.click('#dl');
+    assert.equal((await download).suggestedFilename(), 'test-target.png');
+    const url = await page.getAttribute('#out img', 'src');
+    await page.fill('#w', '100');
+    assert.equal(await page.evaluate(url => fetch(url).then(() => true, () => false), url), false);
+  });
+  await test('upload previews are not results and oversized replacement cancels downloads', async () => {
+    await load();
+    await page.click('[data-ux-action="copy"]');
+    assert.match(await page.textContent('.ux-status'), /还没有可复制的结果/);
+    await page.click('#go');
+    await page.waitForSelector('#dl:visible');
+    await page.evaluate(() => {
+      const file = new File(['x'], 'big.png', { type: 'image/png' });
+      Object.defineProperty(file, 'size', { value: 41 * 1024 * 1024 });
+      const data = new DataTransfer();
+      data.items.add(file);
+      const input = document.querySelector('#f');
+      input.files = data.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    assert.ok(await page.isHidden('#dl'));
+    assert.ok(await page.isDisabled('#go'));
+  });
+  await test('dimensions are checked before canvas allocation', async () => {
+    await load();
+    await page.uncheck('#lock');
+    await page.evaluate(() => {
+      const create = document.createElement.bind(document);
+      document.createElement = (tag, ...args) => {
+        if (tag === 'canvas') throw Error('unexpected allocation');
+        return create(tag, ...args);
+      };
+    });
+    for (const [w, h] of [[12001, 1], [6000, 4001]]) {
+      await page.fill('#w', String(w));
+      await page.fill('#h', String(h));
+      await page.click('#go');
+      assert.match(await page.textContent('#out'), /12000|2400 万/);
     }
   });
   await test('late Base64 reads cannot restore cleared or edited results', async () => {

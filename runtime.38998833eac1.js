@@ -1,10 +1,13 @@
 'use strict';
 document.currentScript.suria = ({MAX_FILE_BYTES,formatBytes,esc,copy,download,panel,textButtons,countLines,zipStore,xText,q,qa,dateInput,setResult}) => {
 const safe = (n) => (n || 'image').replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|]+/g, '-');
-const extOf = (f) => {
-  const e = (f?.name?.match(/\.([^.]+)$/) || [])[1]?.toLowerCase();
-  return e === 'jpeg' ? 'jpg' : e || 'png';
+const extOf = (blob) => {
+  const extension = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[blob.type];
+  if (!extension) throw new Error('无法识别导出格式，请更换格式后重试');
+  return extension;
 };
+const MAX_SIDE = 12000;
+const MAX_PIXELS = 24_000_000;
 const mimeOf = (f) => (f?.type === 'image/jpeg' ? 'image/jpeg' : 'image/png');
 const createCanvas = (w, h) => {
   const c = document.createElement('canvas');
@@ -84,15 +87,20 @@ async function cropJpeg(canvas) {
 }
 
 // Selection can change before decoding completes. Only the current selection may paint.
-function bindImageInput(root, onReady, invalidate, onError = toast) {
+function bindImageInput(root, onReady, invalidate, onError = toast, accepts = () => true) {
   const input = root.querySelector('#f');
   let selection = 0;
+  input.addEventListener('file-rejected', () => {
+    selection++;
+    invalidate();
+  });
   input.onchange = async () => {
     const current = ++selection;
     const file = input.files[0];
     const isCurrent = () => root.isConnected && current === selection && input.files[0] === file;
     invalidate();
     if (!file) return;
+    if (!accepts(file)) return onError('请选择 JPG、PNG 或 WebP 图片');
     try {
       const image = await loadImageFile(file);
       if (isCurrent()) await onReady(file, image, isCurrent);
@@ -141,15 +149,17 @@ function rotate(root) {
     q('#preview').className = 'image-live-preview';
     q('#preview').innerHTML = '';
     q('#preview').append(c);
+    setResult(root, null);
     q('#dl').disabled = true;
     q('#meta').textContent = '正在生成下载文件…';
     const current = ++job,
       b = await encode(c, mimeOf(file));
     if (!root.isConnected || current !== job) return;
     out = b;
-    name = `${safe(file.name)}-rotated.${extOf(file)}`;
-    q('#meta').textContent = `${c.width}×${c.height} · ${formatBytes(b.size)} · ${extOf(file).toUpperCase()}`;
+    name = `${safe(file.name)}-rotated.${extOf(b)}`;
+    q('#meta').textContent = `${c.width}×${c.height} · ${formatBytes(b.size)} · ${extOf(b).toUpperCase()}`;
     q('#dl').disabled = false;
+    setResult(root, out);
   };
   bindImageInput(
     root,
@@ -164,6 +174,7 @@ function rotate(root) {
       job++;
       out = null;
       img = null;
+      setResult(root, null);
       q('#dl').disabled = true;
     },
   );
@@ -252,16 +263,18 @@ function watermark(root) {
     q('#preview').className = 'image-live-preview';
     q('#preview').innerHTML = '';
     q('#preview').append(c);
+    setResult(root, null);
     q('#dl').disabled = true;
     q('#meta').textContent = '正在生成下载文件…';
     const current = ++job,
       b = await encode(c, mimeOf(file));
     if (!root.isConnected || current !== job) return;
     out = b;
-    name = `${safe(file.name)}-watermark.${extOf(file)}`;
+    name = `${safe(file.name)}-watermark.${extOf(b)}`;
     q('#meta').textContent =
       `${c.width}×${c.height} · ${formatBytes(b.size)} · ${q('#mode').value === 'tile' ? '满屏水印' : '单个水印'}`;
     q('#dl').disabled = false;
+    setResult(root, out);
   };
   const schedule = () => {
       cancelAnimationFrame(raf);
@@ -284,6 +297,7 @@ function watermark(root) {
       job++;
       out = null;
       img = null;
+      setResult(root, null);
       q('#dl').disabled = true;
       cancelAnimationFrame(raf);
     },
@@ -340,6 +354,7 @@ function grid(root) {
     urls.forEach(URL.revokeObjectURL);
     urls = [];
     outs = [];
+    setResult(root, null);
     q('#zip').disabled = true;
     q('#out').className = 'grid-preview';
     q('#out').innerHTML = '<div class="processing">正在生成九宫格预览…</div>';
@@ -365,8 +380,7 @@ function grid(root) {
         x.drawImage(img, sx + col * pw, sy + r * ph, pw, ph, 0, 0, pw, ph);
         const b = await encode(c, type);
         if (!root.isConnected || id !== run) return;
-        const e = type === 'image/jpeg' ? 'jpg' : 'png',
-          name = `${safe(file.name)}-${r * 3 + col + 1}.${q('#type').value === 'same' ? extOf(file) : e}`,
+        const name = `${safe(file.name)}-${r * 3 + col + 1}.${extOf(b)}`,
           u = URL.createObjectURL(b);
         urls.push(u);
         outs.push({ blob: b, name });
@@ -380,6 +394,7 @@ function grid(root) {
       .forEach((b) => (b.onclick = () => download(outs[+b.dataset.i].name, outs[+b.dataset.i].blob)));
     q('#sum').textContent = `已生成 9 张 · 单张 ${pw}×${ph}`;
     q('#zip').disabled = false;
+    setResult(root, outs.map(item => item.name).join('\n'));
   };
   bindImageInput(
     root,
@@ -394,6 +409,8 @@ function grid(root) {
       urls.forEach(URL.revokeObjectURL);
       urls = [];
       outs = [];
+      q('#out').replaceChildren();
+      setResult(root, null);
       q('#zip').disabled = true;
     },
   );
@@ -417,9 +434,11 @@ function crop(root) {
     name,
     url,
     run = 0;
+  setResult(root, null);
   const emptyPreview = q('#out').textContent;
   const emptyMeta = q('#meta').textContent;
   function clearCrop() {
+    setResult(root, null);
     run++;
     out = null;
     if (url) URL.revokeObjectURL(url);
@@ -621,18 +640,17 @@ function crop(root) {
     x.drawImage(img, b.x * sx, b.y * sy, b.w * sx, b.h * sy, 0, 0, ow, oh);
     const format = q('#type').value;
     const type = format === 'same' ? mimeOf(file) : format;
-    const extension = format === 'same' ? extOf(file) : type === 'image/jpeg' ? 'jpg' : 'png';
-    const filename = `${safe(file.name)}-crop.${extension}`;
     const blob = type === 'image/jpeg' ? await cropJpeg(c) : await toBlob(c, 'image/png');
     if (!root.isConnected || current !== run || file !== q('#f').files[0]) return;
     out = blob;
-    name = filename;
+    name = `${safe(file.name)}-crop.${extOf(blob)}`;
     if (url) URL.revokeObjectURL(url);
     url = URL.createObjectURL(out);
     q('#out').className = 'pro-preview';
     q('#out').innerHTML = `<img src="${url}">`;
     q('#meta').textContent = `${ow}×${oh} · ${formatBytes(out.size)}`;
     q('#dl').classList.remove('hidden');
+    setResult(root, out);
   };
   q('#dl').onclick = () => out && download(name, out);
 }
@@ -705,9 +723,11 @@ function imageInfo(root) {
       q('#preview').className = 'pro-preview';
       i.alt = '图片预览';
       q('#preview').replaceChildren(i);
+      setResult(root, rows.map(row => row.join('：')).join('\n'));
       q('#table').innerHTML = rows.map(([a, b]) => `<div>${a}</div><div>${esc(b)}</div>`).join('');
     },
     () => {
+      setResult(root, null);
       q('#table').replaceChildren();
       q('#preview').replaceChildren();
     },
@@ -744,6 +764,7 @@ function iconSizeEditor(root) {
   let run = 0;
   let outputs = [];
   function clearIcons() {
+    setResult(root, null);
     run++;
     outputs.forEach((o) => URL.revokeObjectURL(o.url));
     outputs = [];
@@ -754,6 +775,7 @@ function iconSizeEditor(root) {
   }
   root.addEventListener('dispose', clearIcons, { once: true });
   file.onchange = clearIcons;
+  file.addEventListener('file-rejected', clearIcons);
   padding.oninput = () => (root.querySelector('#paddingText').textContent = `${padding.value}%`);
   radius.oninput = () => (root.querySelector('#radiusText').textContent = `${radius.value}%`);
   root.querySelector('#addIconSize').onclick = () => {
@@ -836,6 +858,7 @@ function iconSizeEditor(root) {
     );
     summary.textContent = `已生成 ${outputs.length} 个尺寸，全部为高清 PNG`;
     root.querySelector('#downloadAllIcons').classList.remove('hidden');
+    setResult(root, outputs.map(item => item.name).join('\n'));
   };
   root.querySelector('#downloadAllIcons').onclick = () => {
     const current = run;
@@ -853,6 +876,7 @@ function svgPngTool(el) {
   let run = 0;
   el.querySelector('#go').onclick = async () => {
     const current = ++run;
+    setResult(el, null);
     el.querySelector('#outActions').replaceChildren();
     try {
       const source = new Blob([el.querySelector('#input').value], { type: 'image/svg+xml' });
@@ -862,6 +886,7 @@ function svgPngTool(el) {
       const blob = await toBlob(c, 'image/png');
       if (!el.isConnected || run !== current) return;
       el.querySelector('#output').replaceChildren(c);
+      setResult(el, blob);
       el.querySelector('#outActions').innerHTML = '<button id="dl" class="secondary">下载 PNG</button>';
       el.querySelector('#dl').onclick = () => download('svg.png', blob);
     } catch (error) {

@@ -1,8 +1,5 @@
 const stitchTool = (() => {
   const encode = (c, type, quality) => toBlob(c, type, quality, '图片导出失败，请更换格式或缩小尺寸');
-  const MAX_SIDE = 12000;
-  // Target-size encoding holds both a canvas and encoder buffers in memory. Keep each export segment conservative.
-  const MAX_PIXELS = 24_000_000;
   const MIN_TARGET_TOLERANCE = 10 * 1024;
   const MAX_TARGET_TOLERANCE = 200 * 1024;
   const targetTolerance = (target) =>
@@ -78,6 +75,7 @@ const stitchTool = (() => {
       pendingReads = 0,
       targetManuallySet = false;
     const invalidate = () => {
+      setResult(root, null);
       ++runId;
       q('#generate').disabled = items.length < 2 || pendingReads > 0;
       q('#clear').disabled = !items.length && !pendingReads;
@@ -314,8 +312,7 @@ const stitchTool = (() => {
           target = targetBytes(),
           scope = targetScope(),
           segments = allocateSegmentTargets(buildSegments(d), d, target, scope),
-          base = `拼长图-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}`,
-          ext = type === 'image/jpeg' ? 'jpg' : type === 'image/webp' ? 'webp' : 'png';
+          base = `拼长图-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}`;
         for (let index = 0; index < segments.length; index++) {
           const segment = segments[index],
             segmentTarget = segment.target,
@@ -343,6 +340,7 @@ const stitchTool = (() => {
               : type === 'image/webp'
                 ? { blob: await encode(c, type, 0.92), label: 'WebP 92%', fits: false }
                 : { blob: await encode(c, type), label: 'PNG 原始质量', fits: false };
+          const ext = extOf(result.blob);
           const name =
             segments.length === 1 ? `${base}.${ext}` : `${base}-${String(index + 1).padStart(2, '0')}.${ext}`;
           if (isStale()) return;
@@ -409,6 +407,7 @@ const stitchTool = (() => {
           button.onclick = () => download(`${base}.zip`, zip);
           q('#outputActions').append(button);
         }
+        setResult(root, outputs.length === 1 ? outputs[0].blob : outputs.map(item => item.name).join('\n'));
         setStatus(outputs.length === 1 ? '生成完成，可下载结果' : '生成完成，长图已按尺寸自动分段');
       } catch (error) {
         if (!isStale()) setStatus(error.message || '生成失败，请缩小尺寸后重试', true);
@@ -416,6 +415,7 @@ const stitchTool = (() => {
         if (!isStale()) q('#generate').disabled = false;
       }
     };
+    q('#files').addEventListener('file-rejected', invalidate);
     q('#files').onchange = (event) => addFiles(event.target.files);
     bindImageDrop(q('#drop'), q('#files'), (files) => files);
     root.addEventListener(

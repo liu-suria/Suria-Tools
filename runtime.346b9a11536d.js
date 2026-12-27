@@ -1,10 +1,13 @@
 'use strict';
 document.currentScript.suria = ({MAX_FILE_BYTES,formatBytes,esc,copy,download,panel,textButtons,countLines,zipStore,xText,q,qa,dateInput,setResult}) => {
 const safe = (n) => (n || 'image').replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|]+/g, '-');
-const extOf = (f) => {
-  const e = (f?.name?.match(/\.([^.]+)$/) || [])[1]?.toLowerCase();
-  return e === 'jpeg' ? 'jpg' : e || 'png';
+const extOf = (blob) => {
+  const extension = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[blob.type];
+  if (!extension) throw new Error('无法识别导出格式，请更换格式后重试');
+  return extension;
 };
+const MAX_SIDE = 12000;
+const MAX_PIXELS = 24_000_000;
 const mimeOf = (f) => (f?.type === 'image/jpeg' ? 'image/jpeg' : 'image/png');
 const createCanvas = (w, h) => {
   const c = document.createElement('canvas');
@@ -84,15 +87,20 @@ async function cropJpeg(canvas) {
 }
 
 // Selection can change before decoding completes. Only the current selection may paint.
-function bindImageInput(root, onReady, invalidate, onError = toast) {
+function bindImageInput(root, onReady, invalidate, onError = toast, accepts = () => true) {
   const input = root.querySelector('#f');
   let selection = 0;
+  input.addEventListener('file-rejected', () => {
+    selection++;
+    invalidate();
+  });
   input.onchange = async () => {
     const current = ++selection;
     const file = input.files[0];
     const isCurrent = () => root.isConnected && current === selection && input.files[0] === file;
     invalidate();
     if (!file) return;
+    if (!accepts(file)) return onError('请选择 JPG、PNG 或 WebP 图片');
     try {
       const image = await loadImageFile(file);
       if (isCurrent()) await onReady(file, image, isCurrent);
@@ -331,13 +339,19 @@ async function encodeOriginalQuality(canvas, type) {
   if (type === 'image/jpeg') return mozjpegAt(jpegPixels(canvas), 98);
   return toBlob(canvas, 'image/png');
 }
+function checkDimensions(w, h) {
+  if (!Number.isInteger(w) || !Number.isInteger(h) || w < 1 || h < 1)
+    throw new Error('宽度和高度必须为正整数');
+  if (w > MAX_SIDE || h > MAX_SIDE || w * h > MAX_PIXELS)
+    throw new Error('图片过大，请缩小至单边不超过 12000 像素、总计不超过 2400 万像素后重试');
+}
 function imageWorkbench(root) {
   root.innerHTML = `<div class="image-studio pro-image-workbench" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:18px;align-items:start">
   <section class="studio-panel pro-controls">
-    <label class="drop-zone" for="f"><span class="drop-icon">＋</span><strong>选择或拖入图片</strong><small>支持 JPG、PNG、WebP；全程在浏览器本地处理</small><input id="f" type="file" accept="image/*"></label>
+    <label class="drop-zone" for="f"><span class="drop-icon">＋</span><strong>选择或拖入图片</strong><small>支持 JPG、PNG、WebP，WebP 默认转为 PNG</small><input id="f" type="file" accept="image/jpeg,image/png,image/webp"></label>
     <div class="pro-section"><div class="target-section-heading"><h3>图片尺寸修改</h3><label class="check-row target-edit-toggle"><input id="editDimension" type="checkbox" checked> 启用编辑</label></div><div class="target-edit-body"><fieldset id="dimensionFields" class="dimension-edit-fields"><div class="control-grid dimension-control-grid"><label class="dimension-label">宽度<input id="w" type="number" min="1"></label><label class="dimension-label">高度<input id="h" type="number" min="1"></label><label class="check-row ratio-inline"><input id="lock" type="checkbox" checked> 锁定比例</label></div><div class="dimension-edit-lock">启用编辑后可修改图片尺寸</div></fieldset></div></div>
     <div class="pro-section compact-edit-section target-section"><div class="target-section-heading"><h3>图片压缩</h3><label class="check-row target-edit-toggle"><input id="editCompress" type="checkbox" checked> 启用编辑</label></div><div class="target-edit-body"><fieldset id="compressFields" class="target-edit-fields"><div class="compress-inline-row"><label>期望文件大小<div class="inline-fields"><input id="target" type="number" min="1"><select id="unit"><option value="1024">KB</option><option value="1048576">MB</option></select></div></label><button id="recommended" class="secondary">恢复建议值</button></div><div id="hint" class="target-hint"></div><small class="target-policy">压缩结果将控制在目标文件大小 ±200 KB 范围内</small><div class="target-edit-lock">启用编辑后可设置期望文件大小并进行体积压缩</div></fieldset></div></div>
-    <div class="pro-section compact-edit-section target-section"><div class="target-section-heading"><h3>更改格式</h3><label class="check-row target-edit-toggle"><input id="editFormat" type="checkbox"> 启用编辑</label></div><div class="target-edit-body"><fieldset id="formatFields" class="target-edit-fields"><div class="control-grid format-control-grid"><label>输出格式<select id="type"><option value="same">保持原格式</option><option value="image/jpeg">JPG</option><option value="image/png">PNG</option></select></label></div><div class="target-edit-lock">启用编辑后可选择输出格式</div></fieldset></div></div>
+    <div class="pro-section compact-edit-section target-section"><div class="target-section-heading"><h3>更改格式</h3><label class="check-row target-edit-toggle"><input id="editFormat" type="checkbox"> 启用编辑</label></div><div class="target-edit-body"><fieldset id="formatFields" class="target-edit-fields"><div class="control-grid format-control-grid"><label>输出格式<select id="type"><option value="same">保持 JPG 或 PNG（WebP 转 PNG）</option><option value="image/jpeg">JPG</option><option value="image/png">PNG</option></select></label></div><div class="target-edit-lock">启用编辑后可选择输出格式</div></fieldset></div></div>
     <div class="actions"><button id="go" class="primary" disabled>开始处理</button><button id="reset" class="secondary">重置参数</button></div><div id="actionStatus" class="pro-action-status">请先选择图片</div>
   </section><section class="studio-panel pro-preview-panel"><div class="studio-heading"><div><h3>处理后结果</h3><p id="sum">请选择图片</p></div></div><div id="out" class="pro-preview empty-state">生成后可预览</div><div id="rm" class="target-result-meta"></div><button id="dl" class="secondary hidden">下载结果</button></section></div>`;
   const q = (s) => root.querySelector(s);
@@ -372,7 +386,10 @@ function imageWorkbench(root) {
   };
   const invalidate = () => {
     run++;
+    setResult(root, null);
     out = null;
+    if (url) URL.revokeObjectURL(url);
+    url = null;
     q('#dl').classList.add('hidden');
     q('#rm').innerHTML = '';
     if (img) {
@@ -414,9 +431,11 @@ function imageWorkbench(root) {
     },
     { once: true },
   );
+  const accepts = (file) => /^image\/(jpeg|png|webp)$/.test(file.type);
   bindImageInput(
     root,
     (selected, image) => {
+      checkDimensions(image.naturalWidth, image.naturalHeight);
       file = selected;
       img = image;
       ratio = img.naturalWidth / img.naturalHeight;
@@ -430,6 +449,7 @@ function imageWorkbench(root) {
       invalidate();
     },
     (message) => (q('#sum').textContent = message),
+    accepts,
   );
   q('#w').oninput = () => {
     if (q('#lock').checked) q('#h').value = Math.round((+q('#w').value || 1) / ratio);
@@ -482,22 +502,19 @@ function imageWorkbench(root) {
     invalidate();
   };
   bindImageDrop(q('.drop-zone'), q('#f'), (files) => {
-    const selected = files.find((f) => /^image\/(png|jpeg)$/.test(f.type));
-    if (!selected) toast('请拖入 JPG 或 PNG 图片');
+    const selected = files.find(accepts);
+    if (!selected) {
+      q('#f').dispatchEvent(new Event('file-rejected'));
+      toast('请拖入 JPG、PNG 或 WebP 图片');
+    }
     return selected ? [selected] : [];
   });
   q('#go').onclick = async () => {
     if (!img || !file) return toast('请选择图片');
-    const w = +q('#w').value || img.naturalWidth,
-      h = +q('#h').value || img.naturalHeight,
-      c = createCanvas(w, h),
-      x = c.getContext('2d');
-    x.imageSmoothingEnabled = true;
-    x.imageSmoothingQuality = 'high';
-    x.drawImage(img, 0, 0, w, h);
+    invalidate();
     const type = selectedType(),
       target = Math.max(1024, (+q('#target').value || 1) * (+q('#unit').value || 1024));
-    const current = ++run;
+    const current = run;
     const compress = compressionEditing();
     q('#out').className = 'pro-preview';
     q('#out').textContent = compress ? '正在根据目标体积试算…' : '正在生成高质量结果…';
@@ -513,6 +530,15 @@ function imageWorkbench(root) {
       q('#out').textContent = message;
     };
     try {
+      const w = dimensionEditing() ? Number(q('#w').value) : img.naturalWidth;
+      const h = dimensionEditing() ? Number(q('#h').value) : img.naturalHeight;
+      checkDimensions(w, h);
+      const c = createCanvas(w, h);
+      const x = c.getContext('2d');
+      if (!x) throw new Error('无法创建画布，请缩小图片后重试');
+      x.imageSmoothingEnabled = true;
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(img, 0, 0, w, h);
       const result = compress
         ? type === 'image/jpeg'
           ? await encodeJpegTarget(c, target, progress)
@@ -525,9 +551,7 @@ function imageWorkbench(root) {
           };
       if (current !== run) return;
       out = result.blob;
-      const e = type === 'image/jpeg' ? 'jpg' : 'png';
-      name = `${safe(file.name)}-target.${q('#type').value === 'same' ? extOf(file) : e}`;
-      if (url) URL.revokeObjectURL(url);
+      name = `${safe(file.name)}-target.${extOf(out)}`;
       url = URL.createObjectURL(out);
       q('#out').innerHTML = `<img src="${url}" alt="处理结果">`;
       const delta = out.size - target,
@@ -544,6 +568,7 @@ function imageWorkbench(root) {
       q('#sum').textContent =
         `原图 ${formatBytes(file.size)} → 结果 ${formatBytes(out.size)} · 减少 ${Math.max(0, Math.round((1 - out.size / file.size) * 100))}%`;
       q('#dl').classList.remove('hidden');
+      setResult(root, out);
     } catch (e) {
       if (current !== run) return;
       q('#out').className = 'pro-preview empty-state';

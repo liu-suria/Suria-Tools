@@ -46,7 +46,7 @@ test('file labels and workbench tolerance keep their binary units', () => {
 });
 test('a completed read never paints into a newer selection or an unmounted tool', async () => {
   const bind = run('bindImageInput');
-  const input = { files: [] };
+  const input = { files: [], addEventListener() {} };
   const root = { isConnected: true, querySelector: () => input };
   const pending = [],
     painted = [];

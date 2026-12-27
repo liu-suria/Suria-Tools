@@ -1,10 +1,13 @@
 'use strict';
 document.currentScript.suria = ({MAX_FILE_BYTES,formatBytes,esc,copy,download,panel,textButtons,countLines,zipStore,xText,q,qa,dateInput,setResult}) => {
 const safe = (n) => (n || 'image').replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|]+/g, '-');
-const extOf = (f) => {
-  const e = (f?.name?.match(/\.([^.]+)$/) || [])[1]?.toLowerCase();
-  return e === 'jpeg' ? 'jpg' : e || 'png';
+const extOf = (blob) => {
+  const extension = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[blob.type];
+  if (!extension) throw new Error('无法识别导出格式，请更换格式后重试');
+  return extension;
 };
+const MAX_SIDE = 12000;
+const MAX_PIXELS = 24_000_000;
 const mimeOf = (f) => (f?.type === 'image/jpeg' ? 'image/jpeg' : 'image/png');
 const createCanvas = (w, h) => {
   const c = document.createElement('canvas');
@@ -84,15 +87,20 @@ async function cropJpeg(canvas) {
 }
 
 // Selection can change before decoding completes. Only the current selection may paint.
-function bindImageInput(root, onReady, invalidate, onError = toast) {
+function bindImageInput(root, onReady, invalidate, onError = toast, accepts = () => true) {
   const input = root.querySelector('#f');
   let selection = 0;
+  input.addEventListener('file-rejected', () => {
+    selection++;
+    invalidate();
+  });
   input.onchange = async () => {
     const current = ++selection;
     const file = input.files[0];
     const isCurrent = () => root.isConnected && current === selection && input.files[0] === file;
     invalidate();
     if (!file) return;
+    if (!accepts(file)) return onError('请选择 JPG、PNG 或 WebP 图片');
     try {
       const image = await loadImageFile(file);
       if (isCurrent()) await onReady(file, image, isCurrent);
@@ -120,9 +128,6 @@ function bindImageDrop(zone, input, select) {
 
 const stitchTool = (() => {
   const encode = (c, type, quality) => toBlob(c, type, quality, '图片导出失败，请更换格式或缩小尺寸');
-  const MAX_SIDE = 12000;
-  // Target-size encoding holds both a canvas and encoder buffers in memory. Keep each export segment conservative.
-  const MAX_PIXELS = 24_000_000;
   const MIN_TARGET_TOLERANCE = 10 * 1024;
   const MAX_TARGET_TOLERANCE = 200 * 1024;
   const targetTolerance = (target) =>
@@ -198,6 +203,7 @@ const stitchTool = (() => {
       pendingReads = 0,
       targetManuallySet = false;
     const invalidate = () => {
+      setResult(root, null);
       ++runId;
       q('#generate').disabled = items.length < 2 || pendingReads > 0;
       q('#clear').disabled = !items.length && !pendingReads;
@@ -434,8 +440,7 @@ const stitchTool = (() => {
           target = targetBytes(),
           scope = targetScope(),
           segments = allocateSegmentTargets(buildSegments(d), d, target, scope),
-          base = `拼长图-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}`,
-          ext = type === 'image/jpeg' ? 'jpg' : type === 'image/webp' ? 'webp' : 'png';
+          base = `拼长图-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}`;
         for (let index = 0; index < segments.length; index++) {
           const segment = segments[index],
             segmentTarget = segment.target,
@@ -463,6 +468,7 @@ const stitchTool = (() => {
               : type === 'image/webp'
                 ? { blob: await encode(c, type, 0.92), label: 'WebP 92%', fits: false }
                 : { blob: await encode(c, type), label: 'PNG 原始质量', fits: false };
+          const ext = extOf(result.blob);
           const name =
             segments.length === 1 ? `${base}.${ext}` : `${base}-${String(index + 1).padStart(2, '0')}.${ext}`;
           if (isStale()) return;
@@ -529,6 +535,7 @@ const stitchTool = (() => {
           button.onclick = () => download(`${base}.zip`, zip);
           q('#outputActions').append(button);
         }
+        setResult(root, outputs.length === 1 ? outputs[0].blob : outputs.map(item => item.name).join('\n'));
         setStatus(outputs.length === 1 ? '生成完成，可下载结果' : '生成完成，长图已按尺寸自动分段');
       } catch (error) {
         if (!isStale()) setStatus(error.message || '生成失败，请缩小尺寸后重试', true);
@@ -536,6 +543,7 @@ const stitchTool = (() => {
         if (!isStale()) q('#generate').disabled = false;
       }
     };
+    q('#files').addEventListener('file-rejected', invalidate);
     q('#files').onchange = (event) => addFiles(event.target.files);
     bindImageDrop(q('#drop'), q('#files'), (files) => files);
     root.addEventListener(
