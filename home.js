@@ -274,7 +274,7 @@ const toast = (s) => {
   input.oninput = (event) => {
     if (!event.isComposing) search();
   };
-  input.oncompositionend = search;
+  input.addEventListener('compositionend', search);
   $('.ux-search-clear').onclick = () => {
     input.value = '';
     search();
