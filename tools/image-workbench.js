@@ -58,11 +58,12 @@ function quantizedCanvas(source, levels) {
   return c;
 }
 async function encodeJpegTarget(canvas, target, onProgress) {
+  const pixels = jpegPixels(canvas);
   const cache = new Map();
   const at = async (q) => {
     q = Math.max(1, Math.min(98, Math.round(q)));
     if (cache.has(q)) return cache.get(q);
-    const b = await mozjpegAt(canvas, q);
+    const b = await mozjpegAt(pixels, q);
     cache.set(q, b);
     onProgress?.(`正在试算 JPG 质量 ${q}% · ${formatBytes(b.size)}`);
     return b;
@@ -207,7 +208,7 @@ async function encodePngTarget(canvas, target, onProgress, checkCurrent) {
   };
 }
 async function encodeOriginalQuality(canvas, type) {
-  if (type === 'image/jpeg') return mozjpegAt(canvas, 98);
+  if (type === 'image/jpeg') return mozjpegAt(jpegPixels(canvas), 98);
   return toBlob(canvas, 'image/png');
 }
 function imageWorkbench(root) {

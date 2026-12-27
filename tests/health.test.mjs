@@ -44,3 +44,14 @@ for (const zone of ['Asia/Shanghai', 'America/Los_Angeles']) {
 test('Base64 ships without canvas codecs', () => {
   assert.ok(!read(scripts['tools/image-base64.js']).includes('mozjpegAt'));
 });
+test('JPEG probes share one pixel read per workbench export', async () => {
+  let reads = 0, probes = 0;
+  const canvas = { getContext: () => ({ getImageData: () => { reads++; return {}; } }) };
+  const encode = vm.runInNewContext([read('tools/image-io.js'), read('tools/image-workbench.js'),
+    'mozjpegAt = fake; encodeJpegTarget'].join('\n'), {
+    fake: () => { probes++; return { size: 1 }; },
+  });
+  await encode(canvas, 1000000);
+  assert.ok(probes > 1);
+  assert.equal(reads, 1);
+});

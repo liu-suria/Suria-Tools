@@ -24,12 +24,10 @@ async function oxipng(blob, level = 3) {
   });
   return new Blob([out], { type: 'image/png' });
 }
-async function mozjpegAt(canvas, quality, trellis = true) {
+const jpegPixels = (canvas) =>
+  canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, canvas.width, canvas.height);
+async function mozjpegAt(data, quality, trellis = true) {
   const m = await import('./vendor/jsquash-browser/jpeg.js?v=3');
-
-  const data = canvas
-    .getContext('2d', { willReadFrequently: true })
-    .getImageData(0, 0, canvas.width, canvas.height);
   const out = await m.default(data, {
     quality: Math.max(1, Math.min(100, Math.round(quality))),
     progressive: true,
@@ -72,14 +70,14 @@ async function loadImageFile(file, message = '图片读取失败') {
   }
 }
 async function encode(canvas, type) {
-  if (type === 'image/jpeg') return mozjpegAt(canvas, 95);
+  if (type === 'image/jpeg') return mozjpegAt(jpegPixels(canvas), 95);
   const raw = await toBlob(canvas, 'image/png'),
     optimized = await oxipng(raw);
   return optimized.size < raw.size ? optimized : raw;
 }
 async function cropJpeg(canvas) {
   try {
-    return await mozjpegAt(canvas, 95, false);
+    return await mozjpegAt(jpegPixels(canvas), 95, false);
   } catch {
     return toBlob(canvas, 'image/jpeg', 0.98);
   }
@@ -131,6 +129,7 @@ const stitchTool = (() => {
     Math.min(MAX_TARGET_TOLERANCE, Math.max(MIN_TARGET_TOLERANCE, Math.round(target * 0.08)));
   const withinTarget = (size, target) => Math.abs(size - target) <= targetTolerance(target);
   async function encodeLossyTarget(source, target, { type, min, max, label }, onProgress, isStale) {
+    const pixels = type === 'image/jpeg' ? jpegPixels(source) : null;
     let low = min,
       high = max,
       bestUnder,
@@ -138,7 +137,7 @@ const stitchTool = (() => {
     for (let pass = 0; pass < 9 && low <= high; pass++) {
       const quality = pass === 0 ? Math.round((min + max) * 0.8) : Math.round((low + high) / 2),
         blob =
-          type === 'image/jpeg' ? await mozjpegAt(source, quality) : await encode(source, type, quality / 100),
+          type === 'image/jpeg' ? await mozjpegAt(pixels, quality) : await encode(source, type, quality / 100),
         sample = { quality, blob, size: blob.size };
       if (isStale()) return;
       onProgress(`正在试算 ${label} 质量 ${quality}% · ${formatBytes(sample.size)}`);
@@ -461,7 +460,7 @@ const stitchTool = (() => {
           const result = compress
             ? await encodeTarget(c, segmentTarget, progress, isStale)
             : type === 'image/jpeg'
-              ? { blob: await mozjpegAt(c, 98), label: 'MozJPEG 98%', fits: false }
+              ? { blob: await mozjpegAt(jpegPixels(c), 98), label: 'MozJPEG 98%', fits: false }
               : type === 'image/webp'
                 ? { blob: await encode(c, type, 0.92), label: 'WebP 92%', fits: false }
                 : { blob: await encode(c, type), label: 'PNG 原始质量', fits: false };

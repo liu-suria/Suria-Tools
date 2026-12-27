@@ -24,12 +24,10 @@ async function oxipng(blob, level = 3) {
   });
   return new Blob([out], { type: 'image/png' });
 }
-async function mozjpegAt(canvas, quality, trellis = true) {
+const jpegPixels = (canvas) =>
+  canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, canvas.width, canvas.height);
+async function mozjpegAt(data, quality, trellis = true) {
   const m = await import('./vendor/jsquash-browser/jpeg.js?v=3');
-
-  const data = canvas
-    .getContext('2d', { willReadFrequently: true })
-    .getImageData(0, 0, canvas.width, canvas.height);
   const out = await m.default(data, {
     quality: Math.max(1, Math.min(100, Math.round(quality))),
     progressive: true,
@@ -72,14 +70,14 @@ async function loadImageFile(file, message = '图片读取失败') {
   }
 }
 async function encode(canvas, type) {
-  if (type === 'image/jpeg') return mozjpegAt(canvas, 95);
+  if (type === 'image/jpeg') return mozjpegAt(jpegPixels(canvas), 95);
   const raw = await toBlob(canvas, 'image/png'),
     optimized = await oxipng(raw);
   return optimized.size < raw.size ? optimized : raw;
 }
 async function cropJpeg(canvas) {
   try {
-    return await mozjpegAt(canvas, 95, false);
+    return await mozjpegAt(jpegPixels(canvas), 95, false);
   } catch {
     return toBlob(canvas, 'image/jpeg', 0.98);
   }
@@ -180,11 +178,12 @@ function quantizedCanvas(source, levels) {
   return c;
 }
 async function encodeJpegTarget(canvas, target, onProgress) {
+  const pixels = jpegPixels(canvas);
   const cache = new Map();
   const at = async (q) => {
     q = Math.max(1, Math.min(98, Math.round(q)));
     if (cache.has(q)) return cache.get(q);
-    const b = await mozjpegAt(canvas, q);
+    const b = await mozjpegAt(pixels, q);
     cache.set(q, b);
     onProgress?.(`正在试算 JPG 质量 ${q}% · ${formatBytes(b.size)}`);
     return b;
@@ -329,7 +328,7 @@ async function encodePngTarget(canvas, target, onProgress, checkCurrent) {
   };
 }
 async function encodeOriginalQuality(canvas, type) {
-  if (type === 'image/jpeg') return mozjpegAt(canvas, 98);
+  if (type === 'image/jpeg') return mozjpegAt(jpegPixels(canvas), 98);
   return toBlob(canvas, 'image/png');
 }
 function imageWorkbench(root) {
