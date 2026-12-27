@@ -50,8 +50,7 @@ const toast = (s) => {
         }),
       );
     }
-    $('#recentSection').classList.toggle('hidden', !recent.length || !!input.value.trim());
-    $('#favoriteSection').classList.toggle('hidden', !favorites.length || !!input.value.trim());
+    showSavedSections();
     document.querySelectorAll('[data-star]').forEach((button) => {
       const yes = favorites.includes(button.dataset.star);
       button.classList.toggle('on', yes);
@@ -91,21 +90,33 @@ const toast = (s) => {
     set('recent', [id, ...list('recent').filter((x) => x !== id)].slice(0, 20));
     saved();
   }
+  function showSavedSections() {
+    const searching = !!input.value.trim();
+    $('#recentSection').classList.toggle('hidden', searching || !$('#recent').childElementCount);
+    $('#favoriteSection').classList.toggle('hidden', searching || !$('#favorites').childElementCount);
+  }
+  const groups = [...document.querySelectorAll('#allTools .category')].map((group) => ({
+    group,
+    label: group.querySelector('.category-title span'),
+    entries: [...group.querySelectorAll('.tool-card')].map((card) => ({ card, text: card.dataset.search })),
+  }));
   function search() {
     const query = input.value.trim().toLowerCase();
     let count = 0;
     $('.ux-search-clear').classList.toggle('show', !!input.value);
-    for (const card of cards.values()) {
-      card.hidden = !card.dataset.search.includes(query);
-      if (!card.hidden) count++;
+    for (const { group, label, entries } of groups) {
+      let visible = 0;
+      for (const { card, text } of entries) {
+        const match = text.includes(query);
+        if (card.hidden === match) card.hidden = !match;
+        if (match) visible++;
+      }
+      if (group.hidden !== !visible) group.hidden = !visible;
+      if (label.textContent !== String(visible)) label.textContent = visible;
+      count += visible;
     }
-    document.querySelectorAll('#allTools .category').forEach((group) => {
-      const visible = group.querySelectorAll('.tool-card:not([hidden])').length;
-      group.hidden = !visible;
-      group.querySelector('.category-title span').textContent = visible;
-    });
     $('#resultText').textContent = count ? '找到 ' + count + ' 个工具' : '没有找到相关工具。';
-    saved();
+    showSavedSections();
   }
 
   let runtime, stylesheet;
@@ -322,5 +333,6 @@ const toast = (s) => {
     saved();
   });
   theme();
+  saved();
   route();
 })();
