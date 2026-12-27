@@ -31,7 +31,7 @@ node scripts/build.mjs
 
 - `scripts/page-template.html`：页面骨架。
 - `home.js` / `home.css`：首页交互与目录样式。
-- `final.js`、`tools-extra.js` 等：现有工具实现，完整顺序见构建脚本。
+- `tools/registry.js`：有序工具注册表，渲染实现和工具样式按功能放在同目录。
 - `scripts/build.mjs`：从工具注册数据生成静态目录、工具资源与清单。
 - `tool-catalog.json`：自动生成的工具目录，不手工编辑。
 - `runtime-assets.json`：当前首页和按需资源清单。

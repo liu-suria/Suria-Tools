@@ -10,9 +10,10 @@ Suria Tools 的第三方运行时依赖必须随仓库部署，不允许工具�
 | 二维码识别 | jsQR | `vendor/jsQR.min.js` |
 | YAML / JSON | js-yaml | `vendor/js-yaml.min.js` |
 | Markdown 预览 | marked | `vendor/marked.min.js` |
-| JPEG 压缩 | @jsquash/jpeg / MozJPEG WASM | `vendor/jsquash/jpeg/` |
-| WebP 压缩 | @jsquash/webp / libwebp WASM | `vendor/jsquash/webp/` |
-| WebAssembly 能力检测 | wasm-feature-detect | `vendor/jsquash/node_modules/wasm-feature-detect/` |
+| JPEG 压缩 | @jsquash/jpeg / MozJPEG WASM | `vendor/jsquash-browser/jpeg.js` |
+| WebP 兼容入口 | @jsquash/webp / libwebp WASM | `vendor/jsquash-browser/webp.js` |
+| PNG 优化 | OxiPNG WASM | `vendor/oxipng/index.js` |
+
 
 ## 约束
 

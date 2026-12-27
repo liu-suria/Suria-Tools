@@ -1,18 +1,7 @@
 # 工具维护
 
-现有工具注册方式不变，`tools-extra.js` 中可使用 `X(id, category, icon, name, description, keywords, render)` 添加工具。
+在 [tools/registry.js](tools/registry.js) 对应分类内调用一次 `tool(id, cat, icon, name, desc, keys, render, options)`。条目顺序就是展示顺序。可选项 `sample` 和 `dependency` 分别提供示例和本地脚本依赖。渲染器接收当前工具的根节点，控件查询限定在该节点内。模板只接受可信标记，用户输入使用 textContent 或 esc。
 
-修改后运行：
+相关实现和样式放在 tools/ 对应模块，新增的 .js 和 .css 会自动参与构建。工具实现可使用 shared.js、image-io.js 的能力。跨工具复用的计算逻辑应下沉，工具之间不相互调用。不要读取首页状态、修改注册表或自行绑定路由。重置和切换会更换根节点，离开时用根节点的 dispose 事件清理持有的资源。异步结果先核对节点仍连接。
 
-```sh
-node scripts/build.mjs
-node --check home.js
-```
-
-构建时执行工具注册源码生成目录，不执行工具页面或业务处理。新注册模块需要加进 `scripts/build.mjs` 的 `js` 列表；有意触碰页面的模块应排除出构建时的注册执行列表。
-
-`index.html`、`tool-catalog.json`、`runtime-assets.json`、`runtime.<hash>.js` 和 `tools.<hash>.css` 是生成文件。不要直接编辑，也不要单独修改旧脚本后漏掉构建。部署上传整个仓库静态内容，不需要服务端运行 Node。
-
-工具运行时在首次点击时加载，随后调用 `window.startSuriaTools()`；工具页面增强监听 `suria:ready`。不要依赖已经发生的 `DOMContentLoaded` 来初始化按需脚本。
-
-发布前应检查首页不请求工具包、搜索/收藏/主题、URL 直达/前进后退、移动端布局、工具初始化，以及至少一个文本处理与一个图片处理流程。新工具依赖应保持本地且按需加载。
+运行 `node scripts/build.mjs`。首页、tool-catalog.json、runtime-assets.json 和两份哈希文件随源码一起提交，部署不需要 Node 或安装依赖。动态导入以仓库根目录的运行包为基准。依赖必须随仓库发布，参见 [本地依赖](docs/runtime-dependencies.md)。

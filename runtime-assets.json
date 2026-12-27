@@ -4,33 +4,42 @@
     "index.html"
   ],
   "onDemand": [
-    "runtime.38a22735e082.js",
-    "tools.b834f0d6188e.css"
+    "runtime.440ade0adc13.js",
+    "tools.13317da910b2.css"
   ],
   "sourceScripts": [
-    "final.js",
-    "tools-extra.js",
-    "enhancements.js",
-    "category-order.js",
-    "tool-quality.js",
-    "image-base64.js",
-    "qr-enhanced.js",
-    "image-studio-v2.js",
-    "long-image-stitch.js",
-    "vps-carpool-calculators.js",
-    "image-target-workbench.js",
-    "image-studio-ux-v3.js",
-    "tool-experience.js"
+    "tools/shared.js",
+    "tools/calculators.js",
+    "tools/design.js",
+    "tools/developer.js",
+    "tools/image-base64.js",
+    "tools/image-editors.js",
+    "tools/image-io.js",
+    "tools/image-stitch.js",
+    "tools/image-workbench.js",
+    "tools/network.js",
+    "tools/qr.js",
+    "tools/text.js",
+    "tools/time.js",
+    "tools/registry.js",
+    "tools/mount.js"
+  ],
+  "homeStyles": [
+    "base.css",
+    "polish.css",
+    "navigation.css",
+    "home.css"
   ],
   "sourceStyles": [
-    "final.css",
-    "polish.css",
-    "enhancements.css",
-    "navigation-fix.css",
-    "tool-experience.css",
-    "tool-quality.css",
-    "image-base64.css",
-    "qr-enhanced.css"
+    "tools/image.css",
+    "tools/calculators.css",
+    "tools/forms.css",
+    "tools/image-base64.css",
+    "tools/image-editors.css",
+    "tools/image-stitch.css",
+    "tools/image-workbench.css",
+    "tools/mount.css",
+    "tools/qr.css"
   ],
   "policy": "Local static assets; no homepage fetch, CDN, framework, or service worker."
 }

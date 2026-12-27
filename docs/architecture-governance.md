@@ -35,3 +35,10 @@ t3-remote-test --medium --browser 'hostname && npm install --no-save --no-packag
 ```sh
 t3-remote-test --medium --browser 'hostname && cp tool-catalog.json /tmp/suria-old.json && node scripts/build.mjs && node -e '\''const normalize=p=>require(p).map(({__uxPatched,...t})=>t);require("node:assert/strict").deepEqual(normalize("./tool-catalog.json"),normalize("/tmp/suria-old.json"))'\'' && hostname && npm install --no-save --no-package-lock --no-audit --no-fund playwright-core@1.61.1 && CHROMIUM=$(find "$HOME/.cache/ms-playwright" -name chrome-headless-shell -type f | sort -V | tail -1) node tests/browser.mjs'
 ```
+
+第二批。远程 YD-1380 构建、目录对照与依赖检查通过。Ubuntu-YD7989 浏览器通过 81 个工具、PNG 旋转、九宫格 ZIP 和 JPEG WASM 下载。末尾新增的 Markdown 隐私探针拦截到一次自动外部图片请求，单独修复。dev-ubuntu 用 `node scripts/build.mjs` 落盘，产物名和两台远程相同。
+
+```sh
+t3-remote-test --light 'hostname && cp tool-catalog.json /tmp/suria-old.json && node scripts/build.mjs && node -e '\''const normalize=p=>require(p).map(({__uxPatched,...t})=>t);require("node:assert/strict").deepEqual(normalize("./tool-catalog.json"),normalize("/tmp/suria-old.json"))'\'' && npm install --no-save --no-package-lock --no-audit --no-fund acorn@8.15.0 eslint-scope@8.4.0 globals@16.3.0 && node tests/boundaries.mjs'
+t3-remote-test --medium --browser 'hostname && node scripts/build.mjs && hostname && npm install --no-save --no-package-lock --no-audit --no-fund playwright-core@1.61.1 && CHROMIUM=$(find "$HOME/.cache/ms-playwright" -name chrome-headless-shell -type f | sort -V | tail -1) node tests/browser.mjs'
+```
