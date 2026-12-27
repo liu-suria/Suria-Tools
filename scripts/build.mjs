@@ -102,7 +102,7 @@ const homeCSS = homeStyles.map(read).join('\n');
 const homeJS = read('home.js')
   .replace('__RUNTIME__', runtime)
   .replace('__TOOLS_CSS__', styles)
-  .replace("'__CHUNKS__'", JSON.stringify(Object.values(scripts)));
+  .replace("'__CHUNKS__'", JSON.stringify(Object.entries(scripts)));
 const card = (t) =>
   `<article class="tool-card" data-id="${esc(t.id)}" data-chunk="${chunkIndex.get(t.id)}" data-search="${esc(`${t.name} ${t.desc} ${t.cat} ${t.keys}`.toLowerCase())}"><button type="button" class="star" data-star="${esc(t.id)}" aria-label="收藏${esc(t.name)}" aria-pressed="false">☆</button><a class="tool-link" href="?tool=${esc(t.id)}"><div class="tool-icon">${esc(t.icon)}</div><h3>${esc(t.name)}</h3><p>${esc(t.desc)}</p><span class="ux-card-category">${esc(t.cat)}</span></a></article>`;
 const categories = [...new Set(catalog.map((t) => t.cat))];
@@ -137,7 +137,7 @@ emit(
       sourceScripts: js,
       homeStyles,
       sourceStyles: css,
-      policy: 'Local static assets; no homepage fetch, CDN, framework, or service worker.',
+      policy: 'Local static assets; manifest refresh only on tool load failure. No CDN, framework or service worker.',
     },
     null,
     2,

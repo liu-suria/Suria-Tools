@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import test from 'node:test';
+import { verifyStitchRaces } from './stitch-races.mjs';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
@@ -99,6 +101,51 @@ try {
   await page.getByText('重新加载', { exact: true }).click();
   await page.waitForSelector('#toolBody .ux-tool-toolbar');
   assert.equal(assets().filter(url => url === shared).length, 1);
+
+  await test('a tab open across a deployment recovers a missing chunk once by module name', async () => {
+    const old = scripts['tools/network.js'];
+    const next = 'runtime.0123456789ab.js';
+    const seen = [];
+    await page.route(base + old, route => {
+      seen.push('404');
+      return route.fulfill({ status: 404 });
+    });
+    await page.route(base + 'runtime-assets.json', route => {
+      seen.push('manifest');
+      const updated = Object.fromEntries(Object.entries(scripts).reverse());
+      updated['tools/network.js'] = next;
+      return route.fulfill({ json: { scripts: updated, onDemand: [shared, css, ...Object.values(updated)] } });
+    });
+    await page.route(base + next, route => {
+      seen.push('new');
+      return route.fulfill({ path: old });
+    });
+    for (let i = 0; i < 2; i++) {
+      await page.click('#backBtn');
+      await card('url-parser').evaluate(link => link.click());
+      await page.waitForSelector('#urlValue, #toolBody button.primary');
+      assert.deepEqual(seen, ['404', 'manifest', 'new']);
+      assert.ok(await page.isVisible('#urlValue'));
+    }
+  });
+
+  await test('a bad manifest cannot redirect script loading or force a reload loop', async () => {
+    const outside = 'https://example.invalid/runtime.111111111111.js';
+    await page.route(base + 'runtime-assets.json', route => route.fulfill({
+      json: { scripts: { 'tools/network.js': outside }, onDemand: [shared, css, outside] },
+    }), { times: 1 });
+    await page.goto(base + '?tool=url-parser');
+    await page.getByText('刷新页面', { exact: true }).waitFor();
+    assert.deepEqual(errors, []);
+    assert.equal(await page.locator('#toolBody .ux-tool-toolbar').count(), 0);
+  });
+
+  await test('superseded stitch jobs stop before further encodes and publication', async () => {
+    await page.goto(base + '?tool=long-image-stitch');
+    await page.waitForSelector('#files', { state: 'attached' });
+    await verifyStitchRaces(page);
+    assert.ok(!requests.some(path => path.startsWith('vendor/oxipng/')));
+  });
 
   await page.goto(pathToFileURL('index.html').href + '?tool=json');
   await page.waitForSelector('#formatJson');

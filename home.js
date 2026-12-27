@@ -120,6 +120,7 @@ const toast = (s) => {
   }
 
   const chunks = '__CHUNKS__';
+  const runtime = '__RUNTIME__', styles = '__TOOLS_CSS__';
   const assets = new Map(), modules = new Map();
   let mountTool;
   function load(tag, url) {
@@ -148,9 +149,9 @@ const toast = (s) => {
     return task;
   }
   function prepare(card) {
-    const url = chunks[card.dataset.chunk];
+    const [, url] = chunks[card.dataset.chunk];
     if (modules.has(url)) return modules.get(url);
-    const task = Promise.all([load('script', '__RUNTIME__'), load('script', url)])
+    const task = Promise.all([load('script', runtime), load('script', url)])
       .then(([shared, create]) => {
         const tools = create(shared);
         mountTool = shared.mountTool;
@@ -162,6 +163,26 @@ const toast = (s) => {
       });
     modules.set(url, task);
     return task;
+  }
+  async function loadTool(card, root) {
+    const loadAssets = () => Promise.all([prepare(card), load('link', styles)]);
+    try {
+      return await loadAssets();
+    } catch (error) {
+      if (!root.isConnected || location.protocol === 'file:') throw error;
+      // The published order may have changed. Only hot-swap a module compatible with this shell.
+      const manifest = await window
+        .fetch('runtime-assets.json', { cache: 'no-store', mode: 'same-origin', redirect: 'error' })
+        .then((response) => response.ok ? response.json() : null)
+        .catch(() => null);
+      const [file, old] = chunks[card.dataset.chunk];
+      const next = manifest?.scripts?.[file];
+      if (!root.isConnected || manifest?.onDemand?.[0] !== runtime || manifest.onDemand[1] !== styles)
+        throw error;
+      if (typeof next !== 'string' || !/^runtime\.[0-9a-f]{12}\.js$/.test(next) || next === old) throw error;
+      chunks[card.dataset.chunk] = [file, next];
+      return loadAssets();
+    }
   }
   // Ignore incidental pointer travel and short tab stops. Never load vendor code speculatively.
   let warmTimer;
@@ -211,8 +232,9 @@ const toast = (s) => {
     root.textContent = '正在加载工具…';
     root.setAttribute('aria-busy', 'true');
     try {
-      const [tools] = await Promise.all([prepare(card), load('link', '__TOOLS_CSS__')]);
+      const [tools] = await loadTool(card, root);
       if (!root.isConnected) return;
+      if (!tools[id]) throw new Error('工具已更新，请刷新页面');
       root.removeAttribute('aria-busy');
       $('#favoriteBtn').disabled = false;
       recordUsage(id);
@@ -227,7 +249,11 @@ const toast = (s) => {
       retry.className = 'primary';
       retry.textContent = '重新加载';
       retry.onclick = route;
-      root.replaceChildren(message, retry);
+      const reload = document.createElement('button');
+      reload.className = 'secondary';
+      reload.textContent = '刷新页面';
+      reload.onclick = () => location.reload();
+      root.replaceChildren(message, retry, reload);
     }
   }
   function navigate(id) {

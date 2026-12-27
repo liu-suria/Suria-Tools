@@ -281,7 +281,8 @@ main{margin-left:242px!important;padding-top:var(--suria-topbar-height)!importan
     showSavedSections();
   }
 
-  const chunks = ["runtime.c5aed1077813.js","runtime.f79269de97b7.js","runtime.a84d4424dba9.js","runtime.c64747fd7519.js","runtime.24d93c283bd6.js","runtime.02c19fdc80b0.js","runtime.6834f3e02c45.js","runtime.ea2cd34a9a62.js","runtime.e8b3225cf554.js","runtime.a8a2cace704b.js","runtime.66df779bc69a.js"];
+  const chunks = [["tools/image-workbench.js","runtime.c5aed1077813.js"],["tools/image-editors.js","runtime.f79269de97b7.js"],["tools/image-stitch.js","runtime.2e9fd134fb0f.js"],["tools/qr.js","runtime.c64747fd7519.js"],["tools/text.js","runtime.24d93c283bd6.js"],["tools/developer.js","runtime.02c19fdc80b0.js"],["tools/image-base64.js","runtime.6834f3e02c45.js"],["tools/time.js","runtime.ea2cd34a9a62.js"],["tools/network.js","runtime.e8b3225cf554.js"],["tools/design.js","runtime.a8a2cace704b.js"],["tools/calculators.js","runtime.66df779bc69a.js"]];
+  const runtime = 'runtime.fc3021d26973.js', styles = 'tools.7a85f4d5fb2e.css';
   const assets = new Map(), modules = new Map();
   let mountTool;
   function load(tag, url) {
@@ -310,9 +311,9 @@ main{margin-left:242px!important;padding-top:var(--suria-topbar-height)!importan
     return task;
   }
   function prepare(card) {
-    const url = chunks[card.dataset.chunk];
+    const [, url] = chunks[card.dataset.chunk];
     if (modules.has(url)) return modules.get(url);
-    const task = Promise.all([load('script', 'runtime.fc3021d26973.js'), load('script', url)])
+    const task = Promise.all([load('script', runtime), load('script', url)])
       .then(([shared, create]) => {
         const tools = create(shared);
         mountTool = shared.mountTool;
@@ -324,6 +325,26 @@ main{margin-left:242px!important;padding-top:var(--suria-topbar-height)!importan
       });
     modules.set(url, task);
     return task;
+  }
+  async function loadTool(card, root) {
+    const loadAssets = () => Promise.all([prepare(card), load('link', styles)]);
+    try {
+      return await loadAssets();
+    } catch (error) {
+      if (!root.isConnected || location.protocol === 'file:') throw error;
+      // The published order may have changed. Only hot-swap a module compatible with this shell.
+      const manifest = await window
+        .fetch('runtime-assets.json', { cache: 'no-store', mode: 'same-origin', redirect: 'error' })
+        .then((response) => response.ok ? response.json() : null)
+        .catch(() => null);
+      const [file, old] = chunks[card.dataset.chunk];
+      const next = manifest?.scripts?.[file];
+      if (!root.isConnected || manifest?.onDemand?.[0] !== runtime || manifest.onDemand[1] !== styles)
+        throw error;
+      if (typeof next !== 'string' || !/^runtime\.[0-9a-f]{12}\.js$/.test(next) || next === old) throw error;
+      chunks[card.dataset.chunk] = [file, next];
+      return loadAssets();
+    }
   }
   // Ignore incidental pointer travel and short tab stops. Never load vendor code speculatively.
   let warmTimer;
@@ -373,8 +394,9 @@ main{margin-left:242px!important;padding-top:var(--suria-topbar-height)!importan
     root.textContent = '正在加载工具…';
     root.setAttribute('aria-busy', 'true');
     try {
-      const [tools] = await Promise.all([prepare(card), load('link', 'tools.7a85f4d5fb2e.css')]);
+      const [tools] = await loadTool(card, root);
       if (!root.isConnected) return;
+      if (!tools[id]) throw new Error('工具已更新，请刷新页面');
       root.removeAttribute('aria-busy');
       $('#favoriteBtn').disabled = false;
       recordUsage(id);
@@ -389,7 +411,11 @@ main{margin-left:242px!important;padding-top:var(--suria-topbar-height)!importan
       retry.className = 'primary';
       retry.textContent = '重新加载';
       retry.onclick = route;
-      root.replaceChildren(message, retry);
+      const reload = document.createElement('button');
+      reload.className = 'secondary';
+      reload.textContent = '刷新页面';
+      reload.onclick = () => location.reload();
+      root.replaceChildren(message, retry, reload);
     }
   }
   function navigate(id) {

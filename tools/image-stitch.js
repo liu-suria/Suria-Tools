@@ -8,7 +8,7 @@ const stitchTool = (() => {
   const targetTolerance = (target) =>
     Math.min(MAX_TARGET_TOLERANCE, Math.max(MIN_TARGET_TOLERANCE, Math.round(target * 0.08)));
   const withinTarget = (size, target) => Math.abs(size - target) <= targetTolerance(target);
-  async function encodeLossyTarget(source, target, { type, min, max, label }, onProgress) {
+  async function encodeLossyTarget(source, target, { type, min, max, label }, onProgress, isStale) {
     let low = min,
       high = max,
       bestUnder,
@@ -18,7 +18,8 @@ const stitchTool = (() => {
         blob =
           type === 'image/jpeg' ? await mozjpegAt(source, quality) : await encode(source, type, quality / 100),
         sample = { quality, blob, size: blob.size };
-      onProgress?.(`正在试算 ${label} 质量 ${quality}% · ${formatBytes(sample.size)}`);
+      if (isStale()) return;
+      onProgress(`正在试算 ${label} 质量 ${quality}% · ${formatBytes(sample.size)}`);
       if (!best || Math.abs(sample.size - target) < Math.abs(best.size - target)) best = sample;
       if (sample.size <= target && (!bestUnder || sample.quality > bestUnder.quality)) bestUnder = sample;
       if (withinTarget(sample.size, target))
@@ -34,15 +35,17 @@ const stitchTool = (() => {
       tolerance: withinTarget(result.size, target),
     };
   }
-  const encodeJpegTarget = (source, target, onProgress) =>
-    encodeLossyTarget(source, target, { type: 'image/jpeg', min: 1, max: 98, label: 'MozJPEG' }, onProgress);
-  const encodeWebpTarget = (source, target, onProgress) =>
-    encodeLossyTarget(source, target, { type: 'image/webp', min: 1, max: 100, label: 'WebP' }, onProgress);
-  async function encodePngTarget(source, target, onProgress) {
-    const raw = await encode(source, 'image/png'),
-      optimized = await oxipng(raw),
-      blob = optimized.size < raw.size ? optimized : raw;
-    onProgress?.(`正在执行 PNG 无损优化 · ${formatBytes(blob.size)}`);
+  const encodeJpegTarget = (source, target, onProgress, isStale) =>
+    encodeLossyTarget(source, target, { type: 'image/jpeg', min: 1, max: 98, label: 'MozJPEG' }, onProgress, isStale);
+  const encodeWebpTarget = (source, target, onProgress, isStale) =>
+    encodeLossyTarget(source, target, { type: 'image/webp', min: 1, max: 100, label: 'WebP' }, onProgress, isStale);
+  async function encodePngTarget(source, target, onProgress, isStale) {
+    const raw = await encode(source, 'image/png');
+    if (isStale()) return;
+    const optimized = await oxipng(raw);
+    if (isStale()) return;
+    const blob = optimized.size < raw.size ? optimized : raw;
+    onProgress(`正在执行 PNG 无损优化 · ${formatBytes(blob.size)}`);
     return {
       blob,
       size: blob.size,
@@ -69,10 +72,14 @@ const stitchTool = (() => {
     let items = [],
       dragIndex = null,
       outputs = [],
-      busy = false,
-      recommendedBytes = 0,
+      runId = 0,
+      clearId = 0,
+      pendingReads = 0,
       targetManuallySet = false;
-    const clearOutputs = () => {
+    const invalidate = () => {
+      ++runId;
+      q('#generate').disabled = items.length < 2 || pendingReads > 0;
+      q('#clear').disabled = !items.length && !pendingReads;
       outputs.forEach((output) => URL.revokeObjectURL(output.url));
       outputs = [];
       q('#result').innerHTML = '';
@@ -173,11 +180,9 @@ const stitchTool = (() => {
       );
     };
     const renderAll = () => {
-      clearOutputs();
+      invalidate();
       renderList();
       const enough = items.length >= 2;
-      q('#generate').disabled = !enough || busy;
-      q('#clear').disabled = !items.length;
       if (!items.length) {
         q('#summary').textContent = '尚未添加图片';
         q('#preview').className = 'stitch-preview empty';
@@ -208,7 +213,7 @@ const stitchTool = (() => {
         segments = buildSegments(d),
         totalEstimate = estimatedTargetBytes(d, q('#format').value),
         scope = targetScope();
-      recommendedBytes =
+      const recommendedBytes =
         scope === 'segment' && segments.length > 1
           ? Math.max(1024, Math.round(totalEstimate / segments.length))
           : totalEstimate;
@@ -238,14 +243,18 @@ const stitchTool = (() => {
         setStatus('最多可拼接 80 张图片', true);
         return;
       }
+      const selection = clearId;
+      ++pendingReads;
+      invalidate();
       setStatus(`正在读取 ${selected.length} 张图片…`);
       const loaded = await Promise.allSettled(
         selected.map(async (file) => ({ file, img: await loadImageFile(file), url: URL.createObjectURL(file) })),
       );
-      if (!root.isConnected) {
+      if (!root.isConnected || selection !== clearId) {
         for (const result of loaded) if (result.status === 'fulfilled') URL.revokeObjectURL(result.value.url);
         return;
       }
+      --pendingReads;
       const failed = loaded.filter((result) => result.status === 'rejected').length;
       items.push(...loaded.filter((result) => result.status === 'fulfilled').map((result) => result.value));
       q('#files').value = '';
@@ -287,9 +296,10 @@ const stitchTool = (() => {
       }));
     };
     const generate = async () => {
-      if (items.length < 2 || busy) return;
-      busy = true;
-      clearOutputs();
+      if (q('#generate').disabled) return;
+      invalidate();
+      const id = runId;
+      const isStale = () => id !== runId || !root.isConnected;
       q('#generate').disabled = true;
       try {
         const d = dimensions(),
@@ -298,6 +308,8 @@ const stitchTool = (() => {
           throw new Error(`拼接边为 ${cross}px，超出浏览器安全范围；请调小统一${d.vertical ? '宽度' : '高度'}`);
         drawPreview(d);
         const type = q('#format').value,
+          encodeTarget =
+            type === 'image/jpeg' ? encodeJpegTarget : type === 'image/png' ? encodePngTarget : encodeWebpTarget,
           compress = compressionEditing(),
           target = targetBytes(),
           scope = targetScope(),
@@ -323,18 +335,9 @@ const stitchTool = (() => {
               ? `正在压缩第 ${index + 1}/${segments.length} 张…`
               : `正在生成第 ${index + 1}/${segments.length} 张…`,
           );
+          const progress = (message) => setStatus(`${message} · 第 ${index + 1}/${segments.length} 张`);
           const result = compress
-            ? type === 'image/jpeg'
-              ? await encodeJpegTarget(c, segmentTarget, (message) =>
-                  setStatus(`${message} · 第 ${index + 1}/${segments.length}`),
-                )
-              : type === 'image/png'
-                ? await encodePngTarget(c, segmentTarget, (message) =>
-                    setStatus(`${message} · 第 ${index + 1}/${segments.length}`),
-                  )
-                : await encodeWebpTarget(c, segmentTarget, (message) =>
-                    setStatus(`${message} · 第 ${index + 1}/${segments.length}`),
-                  )
+            ? await encodeTarget(c, segmentTarget, progress, isStale)
             : type === 'image/jpeg'
               ? { blob: await mozjpegAt(c, 98), label: 'MozJPEG 98%', fits: false }
               : type === 'image/webp'
@@ -342,7 +345,7 @@ const stitchTool = (() => {
                 : { blob: await encode(c, type), label: 'PNG 原始质量', fits: false };
           const name =
             segments.length === 1 ? `${base}.${ext}` : `${base}-${String(index + 1).padStart(2, '0')}.${ext}`;
-          if (!root.isConnected) return;
+          if (isStale()) return;
           outputs.push({
             name,
             blob: result.blob,
@@ -354,6 +357,7 @@ const stitchTool = (() => {
             tolerance: result.tolerance,
           });
           await new Promise(requestAnimationFrame);
+          if (isStale()) return;
         }
         const totalSize = outputs.reduce((sum, output) => sum + output.blob.size, 0),
           allocatedTarget = outputs.reduce((sum, output) => sum + output.target, 0),
@@ -390,14 +394,14 @@ const stitchTool = (() => {
               }),
           );
         if (outputs.length > 1) {
-          const zip = zipStore(
-            await Promise.all(
-              outputs.map(async (output) => ({
-                name: output.name,
-                data: new Uint8Array(await output.blob.arrayBuffer()),
-              })),
-            ),
+          const files = await Promise.all(
+            outputs.map(async (output) => ({
+              name: output.name,
+              data: new Uint8Array(await output.blob.arrayBuffer()),
+            })),
           );
+          if (isStale()) return;
+          const zip = zipStore(files);
           const button = document.createElement('button');
           button.className = 'primary';
           button.type = 'button';
@@ -407,10 +411,9 @@ const stitchTool = (() => {
         }
         setStatus(outputs.length === 1 ? '生成完成，可下载结果' : '生成完成，长图已按尺寸自动分段');
       } catch (error) {
-        setStatus(error.message || '生成失败，请缩小尺寸后重试', true);
+        if (!isStale()) setStatus(error.message || '生成失败，请缩小尺寸后重试', true);
       } finally {
-        busy = false;
-        q('#generate').disabled = items.length < 2;
+        if (!isStale()) q('#generate').disabled = false;
       }
     };
     q('#files').onchange = (event) => addFiles(event.target.files);
@@ -419,11 +422,13 @@ const stitchTool = (() => {
       'dispose',
       () => {
         items.forEach((item) => URL.revokeObjectURL(item.url));
-        clearOutputs();
+        invalidate();
       },
       { once: true },
     );
     q('#clear').onclick = () => {
+      ++clearId;
+      pendingReads = 0;
       items.forEach((item) => URL.revokeObjectURL(item.url));
       items = [];
       renderAll();
@@ -433,25 +438,14 @@ const stitchTool = (() => {
       syncCompressionState();
       renderAll();
     };
-    q('#target').oninput = () => {
-      targetManuallySet = true;
+    function changeTarget(manual) {
+      targetManuallySet = manual;
+      invalidate();
       updateSuggestion();
-    };
-    q('#unit').onchange = () => {
-      targetManuallySet = true;
-      updateSuggestion();
-    };
-    q('#targetScope').onchange = () => {
-      targetManuallySet = false;
-      updateSuggestion();
-    };
-    q('#recommended').onclick = () => {
-      if (recommendedBytes) {
-        targetManuallySet = false;
-        setTargetInput(root, recommendedBytes);
-        updateSuggestion();
-      }
-    };
+      if (items.length >= 2) setStatus('参数已就绪，点击生成长图');
+    }
+    q('#target').oninput = q('#unit').onchange = () => changeTarget(true);
+    q('#targetScope').onchange = q('#recommended').onclick = () => changeTarget(false);
     ['direction', 'size', 'gap', 'background', 'format'].forEach((id) =>
       q(`#${id}`).addEventListener(id === 'size' || id === 'gap' ? 'input' : 'change', () => {
         q('#sizeLabel').firstChild.textContent = q('#direction').value === 'vertical' ? '统一宽度' : '统一高度';

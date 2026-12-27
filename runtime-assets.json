@@ -8,7 +8,7 @@
     "tools.7a85f4d5fb2e.css",
     "runtime.c5aed1077813.js",
     "runtime.f79269de97b7.js",
-    "runtime.a84d4424dba9.js",
+    "runtime.2e9fd134fb0f.js",
     "runtime.c64747fd7519.js",
     "runtime.24d93c283bd6.js",
     "runtime.02c19fdc80b0.js",
@@ -21,7 +21,7 @@
   "scripts": {
     "tools/image-workbench.js": "runtime.c5aed1077813.js",
     "tools/image-editors.js": "runtime.f79269de97b7.js",
-    "tools/image-stitch.js": "runtime.a84d4424dba9.js",
+    "tools/image-stitch.js": "runtime.2e9fd134fb0f.js",
     "tools/qr.js": "runtime.c64747fd7519.js",
     "tools/text.js": "runtime.24d93c283bd6.js",
     "tools/developer.js": "runtime.02c19fdc80b0.js",
@@ -65,5 +65,5 @@
     "tools/mount.css",
     "tools/qr.css"
   ],
-  "policy": "Local static assets; no homepage fetch, CDN, framework, or service worker."
+  "policy": "Local static assets; manifest refresh only on tool load failure. No CDN, framework or service worker."
 }
