@@ -415,7 +415,6 @@ const stitchTool = (() => {
         if (!isStale()) q('#generate').disabled = false;
       }
     };
-    q('#files').addEventListener('file-rejected', invalidate);
     q('#files').onchange = (event) => addFiles(event.target.files);
     bindImageDrop(q('#drop'), q('#files'), (files) => files);
     root.addEventListener(

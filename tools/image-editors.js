@@ -36,6 +36,7 @@ function rotate(root) {
   bindImageInput(
     root,
     (selected, image) => {
+      checkDimensions(image.naturalWidth, image.naturalHeight);
       file = selected;
       img = image;
       rot = 0;
@@ -48,6 +49,9 @@ function rotate(root) {
       img = null;
       setResult(root, null);
       q('#dl').disabled = true;
+      q('#preview').className = 'image-live-preview empty-state';
+      q('#preview').textContent = '上传图片后直接显示';
+      q('#meta').textContent = '请选择图片';
     },
   );
   root.querySelectorAll('[data-op]').forEach(
@@ -161,6 +165,7 @@ function watermark(root) {
   bindImageInput(
     root,
     (selected, image) => {
+      checkDimensions(image.naturalWidth, image.naturalHeight);
       file = selected;
       img = image;
       return render();
@@ -171,6 +176,9 @@ function watermark(root) {
       img = null;
       setResult(root, null);
       q('#dl').disabled = true;
+      q('#preview').className = 'image-live-preview empty-state';
+      q('#preview').textContent = '上传图片后直接显示';
+      q('#meta').textContent = '请选择图片';
       cancelAnimationFrame(raf);
     },
   );
@@ -271,6 +279,7 @@ function grid(root) {
   bindImageInput(
     root,
     (selected, image) => {
+      checkDimensions(image.naturalWidth, image.naturalHeight);
       file = selected;
       img = image;
       return generate();
@@ -281,7 +290,9 @@ function grid(root) {
       urls.forEach(URL.revokeObjectURL);
       urls = [];
       outs = [];
-      q('#out').replaceChildren();
+      q('#out').className = 'grid-preview empty-state';
+      q('#out').textContent = '上传后自动显示九张预览';
+      q('#sum').textContent = '请选择图片';
       setResult(root, null);
       q('#zip').disabled = true;
     },
@@ -370,6 +381,7 @@ function crop(root) {
   bindImageInput(
     root,
     (selected, image) => {
+      checkDimensions(image.naturalWidth, image.naturalHeight);
       file = selected;
       img = image;
       const preview = q('#cropUploadPreview'),

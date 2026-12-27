@@ -36,9 +36,9 @@ function extraDateAdd(el) {
   el.querySelector('#go').onclick = () => {
     const value = el.querySelector('#d').value,
       n = Number(el.querySelector('#n').value);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isInteger(n))
-      return (el.querySelector('#output').textContent = '请输入有效日期和整数天数');
     const d = parseLocalDate(value);
+    if (!d || !Number.isInteger(n))
+      return (el.querySelector('#output').textContent = '请输入有效日期和整数天数');
     d.setDate(d.getDate() + n);
     el.querySelector('#output').textContent = Number.isNaN(d.getTime())
       ? '日期无效'
@@ -142,12 +142,17 @@ function dateWorkbench(root, workdayOnly = false) {
 }
 
 function parseLocalDate(value) {
-  if (!value) return null;
-  return new Date(`${value}T00:00:00`);
+  if (!/^\d{4,}-\d{2}-\d{2}$/.test(value)) return null;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(0);
+  date.setHours(0, 0, 0, 0);
+  date.setFullYear(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date : null;
 }
 function calendarDays(start, end) {
-  // Subtract calendar labels at UTC midnight so a DST transition still counts as one day.
-  return (Date.parse(dateInput(end)) - Date.parse(dateInput(start))) / 86400000;
+  // setUTCFullYear keeps years 0–99 literal and avoids historical sub-minute offsets.
+  const midnight = (date) => new Date(0).setUTCFullYear(date.getFullYear(), date.getMonth(), date.getDate());
+  return (midnight(end) - midnight(start)) / 86400000;
 }
 function countWorkdays(start, end) {
   if (start > end) [start, end] = [end, start];

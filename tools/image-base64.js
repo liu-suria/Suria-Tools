@@ -164,7 +164,7 @@ function imageBase64(root) {
   const clearDecodedPreview = () => {
     decodeRun++;
     publish('decode', '');
-    setText(decodeMeta, '等待输入 Base64');
+    setText(decodeMeta, decodeInput.value.trim() ? '内容已更新，点击“转换并预览”' : '等待输入 Base64');
     decoded = { blob: null, mime: '', dataUrl: '', name: 'decoded-image.png' };
     decodedPreview.className = 'image-base64-preview empty';
     decodedPreview.textContent = '图片预览会显示在这里';

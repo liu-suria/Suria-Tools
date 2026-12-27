@@ -26,6 +26,13 @@ for (const zone of ['Asia/Shanghai', 'America/Los_Angeles']) {
     root.querySelector('#n').value = '0';
     nodes['#go'].onclick();
     assert.equal(nodes['#output'].textContent, '2026-01-01');
+    for (const value of ['1900-01-01', '12026-01-01', '0096-02-29']) {
+      root.querySelector('#d').value = value;
+      nodes['#go'].onclick();
+      assert.equal(nodes['#output'].textContent, value);
+    }
+    assert.equal(run("calendarDays(parseLocalDate('1900-01-01'), parseLocalDate('2026-01-01'))"), 46021);
+    assert.equal(run("calendarDays(parseLocalDate('12026-01-01'), parseLocalDate('12026-01-02'))"), 1);
     run('ageTool(root)');
     root.querySelector('#birth').value = '2000-01-02';
     nodes['#go'].onclick();

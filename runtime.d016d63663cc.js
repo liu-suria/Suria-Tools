@@ -9,10 +9,19 @@ const extOf = (blob) => {
 const MAX_SIDE = 12000;
 const MAX_PIXELS = 24_000_000;
 const mimeOf = (f) => (f?.type === 'image/jpeg' ? 'image/jpeg' : 'image/png');
+function checkDimensions(w, h) {
+  if (!Number.isInteger(w) || !Number.isInteger(h) || w < 1 || h < 1)
+    throw new Error('宽度和高度必须为正整数');
+  if (w > MAX_SIDE || h > MAX_SIDE || w * h > MAX_PIXELS)
+    throw new Error('图片过大，请缩小至单边不超过 12000 像素、总计不超过 2400 万像素后重试');
+}
 const createCanvas = (w, h) => {
+  w = Math.max(1, Math.round(w));
+  h = Math.max(1, Math.round(h));
+  checkDimensions(w, h);
   const c = document.createElement('canvas');
-  c.width = Math.max(1, Math.round(w));
-  c.height = Math.max(1, Math.round(h));
+  c.width = w;
+  c.height = h;
   return c;
 };
 const toBlob = (c, t, q, message = '图片导出失败') =>
@@ -100,7 +109,10 @@ function bindImageInput(root, onReady, invalidate, onError = toast, accepts = ()
     const isCurrent = () => root.isConnected && current === selection && input.files[0] === file;
     invalidate();
     if (!file) return;
-    if (!accepts(file)) return onError('请选择 JPG、PNG 或 WebP 图片');
+    if (!accepts(file)) {
+      input.dispatchEvent(new CustomEvent('file-rejected', { detail: '请选择 JPG、PNG 或 WebP 图片' }));
+      return;
+    }
     try {
       const image = await loadImageFile(file);
       if (isCurrent()) await onReady(file, image, isCurrent);
@@ -543,7 +555,6 @@ const stitchTool = (() => {
         if (!isStale()) q('#generate').disabled = false;
       }
     };
-    q('#files').addEventListener('file-rejected', invalidate);
     q('#files').onchange = (event) => addFiles(event.target.files);
     bindImageDrop(q('#drop'), q('#files'), (files) => files);
     root.addEventListener(

@@ -211,12 +211,6 @@ async function encodeOriginalQuality(canvas, type) {
   if (type === 'image/jpeg') return mozjpegAt(jpegPixels(canvas), 98);
   return toBlob(canvas, 'image/png');
 }
-function checkDimensions(w, h) {
-  if (!Number.isInteger(w) || !Number.isInteger(h) || w < 1 || h < 1)
-    throw new Error('宽度和高度必须为正整数');
-  if (w > MAX_SIDE || h > MAX_SIDE || w * h > MAX_PIXELS)
-    throw new Error('图片过大，请缩小至单边不超过 12000 像素、总计不超过 2400 万像素后重试');
-}
 function imageWorkbench(root) {
   root.innerHTML = `<div class="image-studio pro-image-workbench" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:18px;align-items:start">
   <section class="studio-panel pro-controls">
@@ -275,14 +269,12 @@ function imageWorkbench(root) {
   };
 
   const setTarget = (bytes) => setTargetInput(root, bytes);
+  const exportDimensions = () => dimensionEditing()
+    ? [Number(q('#w').value), Number(q('#h').value)]
+    : [img.naturalWidth, img.naturalHeight];
   const updateSuggestion = () => {
     if (!file || !img) return;
-    recommendedBytes = suggestBytes(
-      +q('#w').value || img.naturalWidth,
-      +q('#h').value || img.naturalHeight,
-      selectedType(),
-      file.size,
-    );
+    recommendedBytes = suggestBytes(...exportDimensions(), selectedType(), file.size);
     if (!targetManuallySet) setTarget(recommendedBytes);
     q('#hint').textContent =
       `建议目标：${formatBytes(recommendedBytes)}。${targetManuallySet ? '当前已保留你的手动目标；点击“恢复建议值”可重新跟随尺寸变化。' : '修改尺寸或格式后会自动更新期望文件大小。'}`;
@@ -319,6 +311,10 @@ function imageWorkbench(root) {
       img = null;
       file = null;
       invalidate();
+      q('#sum').textContent = '请选择图片';
+      q('#out').textContent = '生成后可预览';
+      q('#hint').textContent = '';
+      recommendedBytes = 0;
     },
     (message) => (q('#sum').textContent = message),
     accepts,
@@ -337,6 +333,7 @@ function imageWorkbench(root) {
   syncActionState();
   q('#editDimension').onchange = () => {
     syncEditState();
+    updateSuggestion();
     invalidate();
   };
   q('#editCompress').onchange = () => {
@@ -376,8 +373,7 @@ function imageWorkbench(root) {
   bindImageDrop(q('.drop-zone'), q('#f'), (files) => {
     const selected = files.find(accepts);
     if (!selected) {
-      q('#f').dispatchEvent(new Event('file-rejected'));
-      toast('请拖入 JPG、PNG 或 WebP 图片');
+      q('#f').dispatchEvent(new CustomEvent('file-rejected', { detail: '请拖入 JPG、PNG 或 WebP 图片' }));
     }
     return selected ? [selected] : [];
   });
@@ -402,8 +398,7 @@ function imageWorkbench(root) {
       q('#out').textContent = message;
     };
     try {
-      const w = dimensionEditing() ? Number(q('#w').value) : img.naturalWidth;
-      const h = dimensionEditing() ? Number(q('#h').value) : img.naturalHeight;
+      const [w, h] = exportDimensions();
       checkDimensions(w, h);
       const c = createCanvas(w, h);
       const x = c.getContext('2d');

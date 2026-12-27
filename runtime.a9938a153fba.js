@@ -9,10 +9,19 @@ const extOf = (blob) => {
 const MAX_SIDE = 12000;
 const MAX_PIXELS = 24_000_000;
 const mimeOf = (f) => (f?.type === 'image/jpeg' ? 'image/jpeg' : 'image/png');
+function checkDimensions(w, h) {
+  if (!Number.isInteger(w) || !Number.isInteger(h) || w < 1 || h < 1)
+    throw new Error('宽度和高度必须为正整数');
+  if (w > MAX_SIDE || h > MAX_SIDE || w * h > MAX_PIXELS)
+    throw new Error('图片过大，请缩小至单边不超过 12000 像素、总计不超过 2400 万像素后重试');
+}
 const createCanvas = (w, h) => {
+  w = Math.max(1, Math.round(w));
+  h = Math.max(1, Math.round(h));
+  checkDimensions(w, h);
   const c = document.createElement('canvas');
-  c.width = Math.max(1, Math.round(w));
-  c.height = Math.max(1, Math.round(h));
+  c.width = w;
+  c.height = h;
   return c;
 };
 const toBlob = (c, t, q, message = '图片导出失败') =>
@@ -100,7 +109,10 @@ function bindImageInput(root, onReady, invalidate, onError = toast, accepts = ()
     const isCurrent = () => root.isConnected && current === selection && input.files[0] === file;
     invalidate();
     if (!file) return;
-    if (!accepts(file)) return onError('请选择 JPG、PNG 或 WebP 图片');
+    if (!accepts(file)) {
+      input.dispatchEvent(new CustomEvent('file-rejected', { detail: '请选择 JPG、PNG 或 WebP 图片' }));
+      return;
+    }
     try {
       const image = await loadImageFile(file);
       if (isCurrent()) await onReady(file, image, isCurrent);
@@ -164,6 +176,7 @@ function rotate(root) {
   bindImageInput(
     root,
     (selected, image) => {
+      checkDimensions(image.naturalWidth, image.naturalHeight);
       file = selected;
       img = image;
       rot = 0;
@@ -176,6 +189,9 @@ function rotate(root) {
       img = null;
       setResult(root, null);
       q('#dl').disabled = true;
+      q('#preview').className = 'image-live-preview empty-state';
+      q('#preview').textContent = '上传图片后直接显示';
+      q('#meta').textContent = '请选择图片';
     },
   );
   root.querySelectorAll('[data-op]').forEach(
@@ -289,6 +305,7 @@ function watermark(root) {
   bindImageInput(
     root,
     (selected, image) => {
+      checkDimensions(image.naturalWidth, image.naturalHeight);
       file = selected;
       img = image;
       return render();
@@ -299,6 +316,9 @@ function watermark(root) {
       img = null;
       setResult(root, null);
       q('#dl').disabled = true;
+      q('#preview').className = 'image-live-preview empty-state';
+      q('#preview').textContent = '上传图片后直接显示';
+      q('#meta').textContent = '请选择图片';
       cancelAnimationFrame(raf);
     },
   );
@@ -399,6 +419,7 @@ function grid(root) {
   bindImageInput(
     root,
     (selected, image) => {
+      checkDimensions(image.naturalWidth, image.naturalHeight);
       file = selected;
       img = image;
       return generate();
@@ -409,7 +430,9 @@ function grid(root) {
       urls.forEach(URL.revokeObjectURL);
       urls = [];
       outs = [];
-      q('#out').replaceChildren();
+      q('#out').className = 'grid-preview empty-state';
+      q('#out').textContent = '上传后自动显示九张预览';
+      q('#sum').textContent = '请选择图片';
       setResult(root, null);
       q('#zip').disabled = true;
     },
@@ -498,6 +521,7 @@ function crop(root) {
   bindImageInput(
     root,
     (selected, image) => {
+      checkDimensions(image.naturalWidth, image.naturalHeight);
       file = selected;
       img = image;
       const preview = q('#cropUploadPreview'),

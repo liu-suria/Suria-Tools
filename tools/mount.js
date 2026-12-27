@@ -207,6 +207,13 @@ const mountTool = (() => {
       input.insertAdjacentElement('afterend', meta);
 
       let preview = null;
+      input.addEventListener('file-rejected', (event) => {
+        input.value = '';
+        preview?.remove();
+        preview = null;
+        meta.textContent = event.detail;
+        status(root, event.detail, 'error');
+      }, { capture: true });
       input.addEventListener(
         'change',
         (event) => {
@@ -219,10 +226,7 @@ const mountTool = (() => {
           const tooLarge = files.find((file) => file.size > MAX_FILE_BYTES);
           if (tooLarge) {
             event.stopImmediatePropagation();
-            input.value = '';
-            input.dispatchEvent(new Event('file-rejected'));
-            meta.textContent = '文件超过 40MB，已取消读取';
-            status(root, '文件过大，请压缩后重试', 'error');
+            input.dispatchEvent(new CustomEvent('file-rejected', { detail: '文件超过 40MB，已取消读取' }));
             return;
           }
           const total = files.reduce((sum, file) => sum + file.size, 0);
@@ -280,8 +284,8 @@ const mountTool = (() => {
     const update = () => {
       const has = !!meaningfulOutput(root);
       root.classList.toggle('ux-has-result', has);
-      if (has) status(root, '处理完成，可以复制或下载结果', 'success');
-      else if (q(root, '.ux-status').classList.contains('success')) status(root, '等待生成结果');
+      if (has) status(root, '处理完成，可以复制或下载结果', 'success result-ready');
+      else if (q(root, '.ux-status.result-ready')) status(root, '等待生成结果');
     };
     root.addEventListener('result-change', update);
     const observer = new MutationObserver(update);

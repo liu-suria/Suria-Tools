@@ -253,17 +253,20 @@ function qrTool(container) {
     iconName = '';
     renderIconPreview();
   };
-  get('qrIcon').addEventListener('file-rejected', resetIcon);
-  get('qrIcon').addEventListener('change', async (event) => {
+  const regenerateWithoutIcon = () => {
     resetIcon();
-    const current = iconRun;
+    if (get('qrText').value.trim()) generate();
+  };
+  get('qrIcon').addEventListener('file-rejected', regenerateWithoutIcon);
+  get('qrIcon').addEventListener('change', async (event) => {
     const file = event.target.files?.[0];
-    if (!file) return;
+    if (!file) return regenerateWithoutIcon();
     if (file.size > 8 * 1024 * 1024) {
-      event.target.value = '';
-      setMessage('Logo 文件不能超过 8MB', 'error');
+      event.target.dispatchEvent(new CustomEvent('file-rejected', { detail: 'Logo 文件不能超过 8MB' }));
       return;
     }
+    resetIcon();
+    const current = iconRun;
     try {
       loadingIcon = true;
       const image = await loadImageFile(file, '图标读取失败');
@@ -276,15 +279,13 @@ function qrTool(container) {
       generate();
     } catch (error) {
       if (!root.isConnected || current !== iconRun) return;
-      loadingIcon = false;
-      setMessage(error.message, 'error');
+      get('qrIcon').dispatchEvent(new CustomEvent('file-rejected', { detail: error.message }));
     }
   });
 
   get('qrClearIcon').onclick = () => {
-    resetIcon();
     get('qrIcon').value = '';
-    generate();
+    get('qrIcon').dispatchEvent(new Event('change'));
   };
 
   get('qrGenerate').onclick = generate;
@@ -311,9 +312,13 @@ function qrReadTool(el) {
   el.innerHTML = `<div class="drop"><input type="file" id="file" accept="image/*"><p>选择包含二维码的图片</p></div><div class="panel" style="margin-top:16px"><div id="output" class="output">等待上传</div></div>`;
   setResult(el, null);
   const input = el.querySelector('#file');
-  input.addEventListener('file-rejected', () => setResult(el, null));
-  input.onchange = async (e) => {
+  const reset = () => {
     setResult(el, null);
+    el.querySelector('#output').textContent = '等待上传';
+  };
+  input.addEventListener('file-rejected', reset);
+  input.onchange = async (e) => {
+    reset();
     const file = e.target.files[0];
     if (!file) return;
     try {

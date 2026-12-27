@@ -9,10 +9,19 @@ const extOf = (blob) => {
 const MAX_SIDE = 12000;
 const MAX_PIXELS = 24_000_000;
 const mimeOf = (f) => (f?.type === 'image/jpeg' ? 'image/jpeg' : 'image/png');
+function checkDimensions(w, h) {
+  if (!Number.isInteger(w) || !Number.isInteger(h) || w < 1 || h < 1)
+    throw new Error('宽度和高度必须为正整数');
+  if (w > MAX_SIDE || h > MAX_SIDE || w * h > MAX_PIXELS)
+    throw new Error('图片过大，请缩小至单边不超过 12000 像素、总计不超过 2400 万像素后重试');
+}
 const createCanvas = (w, h) => {
+  w = Math.max(1, Math.round(w));
+  h = Math.max(1, Math.round(h));
+  checkDimensions(w, h);
   const c = document.createElement('canvas');
-  c.width = Math.max(1, Math.round(w));
-  c.height = Math.max(1, Math.round(h));
+  c.width = w;
+  c.height = h;
   return c;
 };
 const toBlob = (c, t, q, message = '图片导出失败') =>
@@ -100,7 +109,10 @@ function bindImageInput(root, onReady, invalidate, onError = toast, accepts = ()
     const isCurrent = () => root.isConnected && current === selection && input.files[0] === file;
     invalidate();
     if (!file) return;
-    if (!accepts(file)) return onError('请选择 JPG、PNG 或 WebP 图片');
+    if (!accepts(file)) {
+      input.dispatchEvent(new CustomEvent('file-rejected', { detail: '请选择 JPG、PNG 或 WebP 图片' }));
+      return;
+    }
     try {
       const image = await loadImageFile(file);
       if (isCurrent()) await onReady(file, image, isCurrent);
@@ -381,17 +393,20 @@ function qrTool(container) {
     iconName = '';
     renderIconPreview();
   };
-  get('qrIcon').addEventListener('file-rejected', resetIcon);
-  get('qrIcon').addEventListener('change', async (event) => {
+  const regenerateWithoutIcon = () => {
     resetIcon();
-    const current = iconRun;
+    if (get('qrText').value.trim()) generate();
+  };
+  get('qrIcon').addEventListener('file-rejected', regenerateWithoutIcon);
+  get('qrIcon').addEventListener('change', async (event) => {
     const file = event.target.files?.[0];
-    if (!file) return;
+    if (!file) return regenerateWithoutIcon();
     if (file.size > 8 * 1024 * 1024) {
-      event.target.value = '';
-      setMessage('Logo 文件不能超过 8MB', 'error');
+      event.target.dispatchEvent(new CustomEvent('file-rejected', { detail: 'Logo 文件不能超过 8MB' }));
       return;
     }
+    resetIcon();
+    const current = iconRun;
     try {
       loadingIcon = true;
       const image = await loadImageFile(file, '图标读取失败');
@@ -404,15 +419,13 @@ function qrTool(container) {
       generate();
     } catch (error) {
       if (!root.isConnected || current !== iconRun) return;
-      loadingIcon = false;
-      setMessage(error.message, 'error');
+      get('qrIcon').dispatchEvent(new CustomEvent('file-rejected', { detail: error.message }));
     }
   });
 
   get('qrClearIcon').onclick = () => {
-    resetIcon();
     get('qrIcon').value = '';
-    generate();
+    get('qrIcon').dispatchEvent(new Event('change'));
   };
 
   get('qrGenerate').onclick = generate;
@@ -439,9 +452,13 @@ function qrReadTool(el) {
   el.innerHTML = `<div class="drop"><input type="file" id="file" accept="image/*"><p>选择包含二维码的图片</p></div><div class="panel" style="margin-top:16px"><div id="output" class="output">等待上传</div></div>`;
   setResult(el, null);
   const input = el.querySelector('#file');
-  input.addEventListener('file-rejected', () => setResult(el, null));
-  input.onchange = async (e) => {
+  const reset = () => {
     setResult(el, null);
+    el.querySelector('#output').textContent = '等待上传';
+  };
+  input.addEventListener('file-rejected', reset);
+  input.onchange = async (e) => {
+    reset();
     const file = e.target.files[0];
     if (!file) return;
     try {
