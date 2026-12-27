@@ -5,10 +5,10 @@
   ],
   "onDemand": [
     "runtime.abda4c77b545.js",
-    "tools.7a85f4d5fb2e.css",
-    "runtime.ea2726bd7326.js",
+    "tools.9f4a890aa3b6.css",
+    "runtime.1924ce8d9473.js",
     "runtime.495e8562842a.js",
-    "runtime.e16c9d981669.js",
+    "runtime.992c6653b281.js",
     "runtime.1735624f85cf.js",
     "runtime.9e8757a0048b.js",
     "runtime.09fa75a468ec.js",
@@ -19,9 +19,9 @@
     "runtime.c5f81d2dcb5c.js"
   ],
   "scripts": {
-    "tools/image-workbench.js": "runtime.ea2726bd7326.js",
+    "tools/image-workbench.js": "runtime.1924ce8d9473.js",
     "tools/image-editors.js": "runtime.495e8562842a.js",
-    "tools/image-stitch.js": "runtime.e16c9d981669.js",
+    "tools/image-stitch.js": "runtime.992c6653b281.js",
     "tools/qr.js": "runtime.1735624f85cf.js",
     "tools/text.js": "runtime.9e8757a0048b.js",
     "tools/developer.js": "runtime.09fa75a468ec.js",

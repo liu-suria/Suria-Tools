@@ -29,6 +29,16 @@ export async function verifyHealth(page, base) {
     await page.fill('#qrText', 'new');
     await page.waitForSelector('#qrDownload:enabled');
   });
+  await test('locked fields preserve values and cannot receive focus', async () => {
+    for (const id of ['image-workbench', 'long-image-stitch']) {
+      await open(id);
+      await page.fill('#target', '321');
+      await page.uncheck('#editCompress');
+      assert.ok(await page.isDisabled('#target'));
+      await page.check('#editCompress');
+      assert.equal(await page.inputValue('#target'), '321');
+    }
+  });
   await test('late Base64 reads cannot restore cleared or edited results', async () => {
     await open('base64-image');
     const state = await page.evaluate(async () => {

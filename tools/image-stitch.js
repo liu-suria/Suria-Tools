@@ -64,7 +64,7 @@ const stitchTool = (() => {
       <div class="stitch-section"><h3>图片顺序</h3><div id="list" class="stitch-list"><div class="stitch-note">添加图片后，可直接拖拽排序。</div></div></div>
       <div class="stitch-section"><h3>拼接设置</h3><div class="control-grid"><label>方向<select id="direction"><option value="vertical">纵向拼接</option><option value="horizontal">横向拼接</option></select></label><label id="sizeLabel">统一宽度<input id="size" type="number" min="1" max="12000" placeholder="默认按第一张图片"></label><label>图片间距<input id="gap" type="number" min="0" max="1000" value="0"></label><label>间距与背景色<input id="background" type="color" value="#ffffff"></label></div><p class="stitch-note">所有图片均按统一宽度或高度等比缩放，不会拉伸变形。PNG 可保留透明背景；导出 JPG 时将使用这里的背景色填充透明区域。</p></div>
       <div class="stitch-section"><h3>导出</h3><div class="control-grid"><label>格式<select id="format"><option value="image/png">PNG</option><option value="image/jpeg">JPG</option><option value="image/webp">WebP</option></select></label></div></div>
-      <div class="stitch-section"><div class="stitch-heading"><h3>图片压缩</h3><label class="check-row stitch-toggle"><input id="editCompress" type="checkbox" checked> 启用编辑</label></div><div id="compressFields" class="stitch-compress-fields is-locked"><div class="stitch-compress-row"><label>期望文件大小<div class="inline-fields"><input id="target" type="number" min="1"><select id="unit"><option value="1024">KB</option><option value="1048576">MB</option></select></div></label><button id="recommended" type="button" class="secondary">恢复建议值</button></div><label class="stitch-scope-row">目标范围<select id="targetScope"><option value="total">全部分段总大小</option><option value="segment">每个分段文件</option></select></label><p id="targetHint" class="stitch-target-hint"></p><small id="targetToleranceHint"></small><div class="stitch-compress-lock">启用编辑后可设置期望文件大小并进行体积压缩</div></div></div>
+      <div class="stitch-section"><div class="stitch-heading"><h3>图片压缩</h3><label class="check-row stitch-toggle"><input id="editCompress" type="checkbox" checked> 启用编辑</label></div><fieldset id="compressFields" class="stitch-compress-fields"><div class="stitch-compress-row"><label>期望文件大小<div class="inline-fields"><input id="target" type="number" min="1"><select id="unit"><option value="1024">KB</option><option value="1048576">MB</option></select></div></label><button id="recommended" type="button" class="secondary">恢复建议值</button></div><label class="stitch-scope-row">目标范围<select id="targetScope"><option value="total">全部分段总大小</option><option value="segment">每个分段文件</option></select></label><p id="targetHint" class="stitch-target-hint"></p><small id="targetToleranceHint"></small><div class="stitch-compress-lock">启用编辑后可设置期望文件大小并进行体积压缩</div></fieldset></div>
       <div class="stitch-section"><div class="actions"><button id="generate" class="primary" disabled>生成长图</button><button id="clear" class="secondary" disabled>清空图片</button></div><div id="status" class="stitch-status">请先添加至少两张图片</div></div>
     </section>
     <section class="studio-panel"><div class="studio-heading"><div><h3>拼接预览</h3><p id="summary">尚未添加图片</p></div></div><div id="preview" class="stitch-preview empty">生成后可预览</div><div id="result" class="stitch-result-list"></div><div id="outputActions" class="stitch-output-actions"></div></section>
@@ -95,8 +95,7 @@ const stitchTool = (() => {
     const targetScope = () => q('#targetScope').value;
     const syncCompressionState = () => {
       const enabled = compressionEditing();
-      q('#compressFields').classList.toggle('is-editable', enabled);
-      q('#compressFields').classList.toggle('is-locked', !enabled);
+      q('#compressFields').disabled = !enabled;
       if (enabled) updateSuggestion();
     };
     const dimensions = () => {
