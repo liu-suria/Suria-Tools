@@ -137,7 +137,7 @@ function imageBase64(root) {
   const copySource = root.querySelector('#imageBase64CopySource');
 
   let encoded = { dataUrl: '', raw: '', name: 'image' };
-  let decoded = { blob: null, url: '', mime: '', dataUrl: '', name: 'decoded-image.png' };
+  let decoded = { blob: null, mime: '', dataUrl: '', name: 'decoded-image.png' };
 
   const syncEncodedOutput = () => {
     encodeOutput.value = mode.value === 'raw' ? encoded.raw : encoded.dataUrl;
@@ -149,8 +149,7 @@ function imageBase64(root) {
     sourcePreview.textContent = '尚未选择图片';
   };
   const clearDecodedPreview = () => {
-    if (decoded.url) URL.revokeObjectURL(decoded.url);
-    decoded = { blob: null, url: '', mime: '', dataUrl: '', name: 'decoded-image.png' };
+    decoded = { blob: null, mime: '', dataUrl: '', name: 'decoded-image.png' };
     decodedPreview.className = 'image-base64-preview empty';
     decodedPreview.textContent = '图片预览会显示在这里';
     downloadDecoded.disabled = true;
@@ -199,17 +198,15 @@ function imageBase64(root) {
     try {
       setText(decodeMeta, '正在解码并识别格式…', 'loading');
       const result = decodeBase64(decodeInput.value);
-      const url = URL.createObjectURL(result.blob);
-      const image = await loadImage(url);
+      const image = await loadImage(result.dataUrl);
       const extension = MIME_EXTENSIONS[result.mime] || 'png';
-      decoded = { ...result, url, name: `decoded-image.${extension}` };
+      decoded = { ...result, name: `decoded-image.${extension}` };
       decodedPreview.className = 'image-base64-preview';
       decodedPreview.innerHTML = '';
-      const previewImage = document.createElement('img');
-      previewImage.src = url;
+      const previewImage = image;
       previewImage.alt = 'Base64 图片预览';
       const info = document.createElement('div');
-      info.innerHTML = `<b>${result.mime}</b><small>${image.naturalWidth}×${image.naturalHeight} · ${formatBytes(result.blob.size)}</small>`;
+      info.innerHTML = `<b>${esc(result.mime)}</b><small>${image.naturalWidth}×${image.naturalHeight} · ${formatBytes(result.blob.size)}</small>`;
       decodedPreview.append(previewImage, info);
       downloadDecoded.disabled = false;
       copyNormalized.disabled = false;

@@ -26,19 +26,12 @@ const download = (name, blob) => {
 };
 const panel = (a = '输入', b = '结果') =>
   `<div class="form-grid"><div class="panel"><label>${a}</label><textarea id="input"></textarea><div id="controls" class="actions"></div></div><div class="panel"><label>${b}</label><div id="output" class="output"></div><div id="outActions" class="actions"></div></div></div>`;
-function textButtons(el, fn1, fn2) {
-  el.innerHTML = panel();
-  el.querySelector('#controls').innerHTML =
-    `<button class="primary" id="a">${fn1[0]}</button><button class="secondary" id="b">${fn2[0]}</button>`;
-  el.querySelector('#a').onclick = () => runText(fn1[1]);
-  el.querySelector('#b').onclick = () => runText(fn2[1]);
-  function runText(fn) {
-    try {
-      el.querySelector('#output').textContent = fn(el.querySelector('#input').value);
-    } catch (e) {
-      el.querySelector('#output').textContent = '处理失败：' + e.message;
-    }
-  }
+function textButtons(el, ...actions) {
+  xText(
+    (value, index) => actions[index][1](value),
+    actions.map(([label]) => label),
+    '处理失败：',
+  )(el);
 }
 function zipStore(files) {
   const chunks = [],
@@ -112,18 +105,21 @@ function zipStore(files) {
   );
   return new Blob(chunks, { type: 'application/zip' });
 }
-function xText(fn, labels = ['处理']) {
+function xText(fn, labels = ['处理'], errorPrefix = '') {
   return (el) => {
     el.innerHTML = panel();
     el.querySelector('#controls').innerHTML = labels
-      .map((x, i) => `<button class="${i ? 'secondary' : 'primary'}" data-i="${i}">${x}</button>`)
+      .map(
+        (x, i) =>
+          `<button class="${i ? 'secondary' : 'primary'}" id="${['a', 'b', 'c'][i] ?? 'action-' + i}" data-i="${i}">${x}</button>`,
+      )
       .join('');
     el.querySelector('#controls').onclick = (e) => {
       if (e.target.dataset.i === undefined) return;
       try {
         el.querySelector('#output').textContent = fn(el.querySelector('#input').value, +e.target.dataset.i);
       } catch (x) {
-        el.querySelector('#output').textContent = x.message;
+        el.querySelector('#output').textContent = errorPrefix + x.message;
       }
     };
   };
@@ -723,13 +719,14 @@ function extraStatus(el) {
   el.querySelector('#go').onclick = () =>
     (el.querySelector('#output').textContent = EXTRA_STATUS[el.querySelector('#code').value] || '未收录');
 }
-function extraSort(o) {
-  if (Array.isArray(o)) return o.map(extraSort);
-  if (o && typeof o === 'object')
-    return Object.keys(o)
-      .sort()
-      .reduce((r, k) => ((r[k] = extraSort(o[k])), r), {});
-  return o;
+function sortJsonKeys(value, compare) {
+  if (Array.isArray(value)) return value.map((item) => sortJsonKeys(item, compare));
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.keys(value)
+      .sort(compare)
+      .map((key) => [key, sortJsonKeys(value[key], compare)]),
+  );
 }
 function parseCsvLine(line) {
   const cells = [];
@@ -803,14 +800,6 @@ function jsonWorkbench(root) {
     output = q(root, '#output'),
     meta = q(root, '#jsonMeta');
   const parse = () => JSON.parse(input.value);
-  const sorted = (value) =>
-    Array.isArray(value)
-      ? value.map(sorted)
-      : value && typeof value === 'object'
-        ? Object.keys(value)
-            .sort((a, b) => a.localeCompare(b))
-            .reduce((result, key) => ((result[key] = sorted(value[key])), result), {})
-        : value;
   const show = (value, message) => {
     output.textContent = value;
     meta.textContent = message;
@@ -819,7 +808,9 @@ function jsonWorkbench(root) {
     try {
       const data = parse();
       const value =
-        mode === 'minify' ? JSON.stringify(data) : JSON.stringify(mode === 'sort' ? sorted(data) : data, null, 2);
+        mode === 'minify'
+          ? JSON.stringify(data)
+          : JSON.stringify(mode === 'sort' ? sortJsonKeys(data, (a, b) => a.localeCompare(b)) : data, null, 2);
       show(
         value,
         mode === 'validate'
@@ -1051,7 +1042,7 @@ function imageBase64(root) {
   const copySource = root.querySelector('#imageBase64CopySource');
 
   let encoded = { dataUrl: '', raw: '', name: 'image' };
-  let decoded = { blob: null, url: '', mime: '', dataUrl: '', name: 'decoded-image.png' };
+  let decoded = { blob: null, mime: '', dataUrl: '', name: 'decoded-image.png' };
 
   const syncEncodedOutput = () => {
     encodeOutput.value = mode.value === 'raw' ? encoded.raw : encoded.dataUrl;
@@ -1063,8 +1054,7 @@ function imageBase64(root) {
     sourcePreview.textContent = '尚未选择图片';
   };
   const clearDecodedPreview = () => {
-    if (decoded.url) URL.revokeObjectURL(decoded.url);
-    decoded = { blob: null, url: '', mime: '', dataUrl: '', name: 'decoded-image.png' };
+    decoded = { blob: null, mime: '', dataUrl: '', name: 'decoded-image.png' };
     decodedPreview.className = 'image-base64-preview empty';
     decodedPreview.textContent = '图片预览会显示在这里';
     downloadDecoded.disabled = true;
@@ -1113,17 +1103,15 @@ function imageBase64(root) {
     try {
       setText(decodeMeta, '正在解码并识别格式…', 'loading');
       const result = decodeBase64(decodeInput.value);
-      const url = URL.createObjectURL(result.blob);
-      const image = await loadImage(url);
+      const image = await loadImage(result.dataUrl);
       const extension = MIME_EXTENSIONS[result.mime] || 'png';
-      decoded = { ...result, url, name: `decoded-image.${extension}` };
+      decoded = { ...result, name: `decoded-image.${extension}` };
       decodedPreview.className = 'image-base64-preview';
       decodedPreview.innerHTML = '';
-      const previewImage = document.createElement('img');
-      previewImage.src = url;
+      const previewImage = image;
       previewImage.alt = 'Base64 图片预览';
       const info = document.createElement('div');
-      info.innerHTML = `<b>${result.mime}</b><small>${image.naturalWidth}×${image.naturalHeight} · ${formatBytes(result.blob.size)}</small>`;
+      info.innerHTML = `<b>${esc(result.mime)}</b><small>${image.naturalWidth}×${image.naturalHeight} · ${formatBytes(result.blob.size)}</small>`;
       decodedPreview.append(previewImage, info);
       downloadDecoded.disabled = false;
       copyNormalized.disabled = false;
@@ -1214,23 +1202,32 @@ function rotate(root) {
     q('#preview').className = 'image-live-preview';
     q('#preview').innerHTML = '';
     q('#preview').append(c);
+    q('#dl').disabled = true;
     q('#meta').textContent = '正在生成下载文件…';
     const current = ++job,
       b = await encode(c, mimeOf(file));
-    if (current !== job) return;
+    if (!root.isConnected || current !== job) return;
     out = b;
     name = `${safe(file.name)}-rotated.${extOf(file)}`;
     q('#meta').textContent = `${c.width}×${c.height} · ${formatBytes(b.size)} · ${extOf(file).toUpperCase()}`;
     q('#dl').disabled = false;
   };
-  q('#f').onchange = async () => {
-    file = q('#f').files[0];
-    if (!file) return;
-    img = await loadImageFile(file);
-    rot = 0;
-    fx = fy = 1;
-    draw();
-  };
+  bindImageInput(
+    root,
+    (selected, image) => {
+      file = selected;
+      img = image;
+      rot = 0;
+      fx = fy = 1;
+      return draw();
+    },
+    () => {
+      job++;
+      out = null;
+      img = null;
+      q('#dl').disabled = true;
+    },
+  );
   root.querySelectorAll('[data-op]').forEach(
     (b) =>
       (b.onclick = () => {
@@ -1316,10 +1313,11 @@ function watermark(root) {
     q('#preview').className = 'image-live-preview';
     q('#preview').innerHTML = '';
     q('#preview').append(c);
+    q('#dl').disabled = true;
     q('#meta').textContent = '正在生成下载文件…';
     const current = ++job,
       b = await encode(c, mimeOf(file));
-    if (current !== job) return;
+    if (!root.isConnected || current !== job) return;
     out = b;
     name = `${safe(file.name)}-watermark.${extOf(file)}`;
     q('#meta').textContent =
@@ -1336,12 +1334,21 @@ function watermark(root) {
       q('.watermark-position-row').hidden = tile;
       schedule();
     };
-  q('#f').onchange = async () => {
-    file = q('#f').files[0];
-    if (!file) return;
-    img = await loadImageFile(file);
-    render();
-  };
+  bindImageInput(
+    root,
+    (selected, image) => {
+      file = selected;
+      img = image;
+      return render();
+    },
+    () => {
+      job++;
+      out = null;
+      img = null;
+      q('#dl').disabled = true;
+      cancelAnimationFrame(raf);
+    },
+  );
   ['text', 'pos', 'font', 'color'].forEach((id) => (q(`#${id}`).oninput = schedule));
   q('#mode').onchange = sync;
   q('#alpha').oninput = () => {
@@ -1380,6 +1387,14 @@ function grid(root) {
     outs = [],
     urls = [],
     run = 0;
+  root.addEventListener(
+    'dispose',
+    () => {
+      run++;
+      urls.forEach(URL.revokeObjectURL);
+    },
+    { once: true },
+  );
   const generate = async () => {
     if (!img || !file) return;
     const id = ++run;
@@ -1410,7 +1425,7 @@ function grid(root) {
           x = c.getContext('2d');
         x.drawImage(img, sx + col * pw, sy + r * ph, pw, ph, 0, 0, pw, ph);
         const b = await encode(c, type);
-        if (id !== run) return;
+        if (!root.isConnected || id !== run) return;
         const e = type === 'image/jpeg' ? 'jpg' : 'png',
           name = `${safe(file.name)}-${r * 3 + col + 1}.${q('#type').value === 'same' ? extOf(file) : e}`,
           u = URL.createObjectURL(b);
@@ -1427,12 +1442,22 @@ function grid(root) {
     q('#sum').textContent = `已生成 9 张 · 单张 ${pw}×${ph}`;
     q('#zip').disabled = false;
   };
-  q('#f').onchange = async () => {
-    file = q('#f').files[0];
-    if (!file) return;
-    img = await loadImageFile(file);
-    generate();
-  };
+  bindImageInput(
+    root,
+    (selected, image) => {
+      file = selected;
+      img = image;
+      return generate();
+    },
+    () => {
+      run++;
+      img = null;
+      urls.forEach(URL.revokeObjectURL);
+      urls = [];
+      outs = [];
+      q('#zip').disabled = true;
+    },
+  );
   q('#mode').onchange = generate;
   q('#type').onchange = generate;
   q('#zip').onclick = async () => {
@@ -1453,6 +1478,7 @@ function crop(root) {
     name,
     url;
   function apply() {
+    if (!img) return;
     const r = q('#ratio').value;
     if (r === 'manual') {
       const mw = Math.min(
@@ -1498,28 +1524,36 @@ function crop(root) {
     apply();
     draw();
   }
-  q('#f').onchange = async () => {
-    file = q('#f').files[0];
-    if (!file) return;
-    img = await loadImageFile(file);
-    const preview = q('#cropUploadPreview'),
-      nameEl = q('#cropUploadName'),
-      meta = q('#cropUploadMeta');
-    preview.querySelector('img').src = URL.createObjectURL(file);
-    nameEl.textContent = file.name;
-    meta.textContent = `${img.naturalWidth} × ${img.naturalHeight} · ${formatBytes(file.size)}`;
-    preview.classList.remove('hidden');
-    nameEl.classList.remove('hidden');
-    meta.classList.remove('hidden');
-    q('#manualCropSize').classList.add('hidden');
-    q('#cropW').max = img.naturalWidth;
-    q('#cropH').max = img.naturalHeight;
-    fit();
-  };
+  bindImageInput(
+    root,
+    (selected, image) => {
+      file = selected;
+      img = image;
+      const preview = q('#cropUploadPreview'),
+        nameEl = q('#cropUploadName'),
+        meta = q('#cropUploadMeta');
+      img.alt = preview.querySelector('img').alt;
+      preview.querySelector('img').replaceWith(img);
+      nameEl.textContent = file.name;
+      meta.textContent = `${img.naturalWidth} × ${img.naturalHeight} · ${formatBytes(file.size)}`;
+      preview.classList.remove('hidden');
+      nameEl.classList.remove('hidden');
+      meta.classList.remove('hidden');
+      q('#manualCropSize').classList.toggle('hidden', q('#ratio').value !== 'manual');
+      q('#cropW').max = img.naturalWidth;
+      q('#cropH').max = img.naturalHeight;
+      return fit();
+    },
+    () => {
+      img = null;
+      out = null;
+      q('#dl').classList.add('hidden');
+    },
+  );
   q('#ratio').onchange = () => {
     const manual = q('#ratio').value === 'manual';
     q('#manualCropSize').classList.toggle('hidden', !manual);
-    if (manual) {
+    if (manual && img) {
       q('#cropW').value = Math.min(img.naturalWidth, Math.round((b.w * img.naturalWidth) / q('#canvas').width));
       q('#cropH').value = Math.min(img.naturalHeight, Math.round((b.h * img.naturalHeight) / q('#canvas').height));
     }
@@ -1527,13 +1561,13 @@ function crop(root) {
     draw();
   };
   q('#cropW').oninput = () => {
-    if (q('#ratio').value === 'manual') {
+    if (img && q('#ratio').value === 'manual') {
       apply();
       draw();
     }
   };
   q('#cropH').oninput = () => {
-    if (q('#ratio').value === 'manual') {
+    if (img && q('#ratio').value === 'manual') {
       apply();
       draw();
     }
@@ -1596,6 +1630,14 @@ function crop(root) {
       window.removeEventListener('mouseup', dragEnd);
     }
   };
+  root.addEventListener(
+    'dispose',
+    () => {
+      dragEnd();
+      if (url) URL.revokeObjectURL(url);
+    },
+    { once: true },
+  );
   q('#box').onmousedown = (e) => dragStart(e, 'mouse');
   q('#box').onpointerdown = (e) => {
     if (e.pointerType === 'mouse') return;
@@ -1627,6 +1669,7 @@ function crop(root) {
     x.drawImage(img, b.x * sx, b.y * sy, b.w * sx, b.h * sy, 0, 0, ow, oh);
     const type = q('#type').value === 'same' ? mimeOf(file) : q('#type').value;
     out = type === 'image/jpeg' ? await cropJpeg(c) : await toBlob(c, 'image/png');
+    if (!root.isConnected) return;
     const e = type === 'image/jpeg' ? 'jpg' : 'png';
     name = `${safe(file.name)}-crop.${q('#type').value === 'same' ? extOf(file) : e}`;
     if (url) URL.revokeObjectURL(url);
@@ -1684,32 +1727,33 @@ function parseExif(buf) {
 function imageInfo(root) {
   root.innerHTML = `<div class="image-studio"><section class="studio-panel"><label class="drop-zone"><span class="drop-icon">＋</span><strong>选择图片</strong><small>读取尺寸、格式、透明度、EXIF 相机与拍摄信息</small><input id="f" type="file" accept="image/*"></label><div id="preview" class="pro-preview empty-state">请选择图片</div></section><section class="studio-panel"><div class="studio-heading"><div><h3>图片全部信息</h3><p>未记录的信息会明确标注</p></div></div><div id="table" class="info-table"></div></section></div>`;
   const q = (s) => root.querySelector(s);
-  let previewUrl = '';
-  q('#f').onchange = async () => {
-    const f = q('#f').files[0];
-    if (!f) return;
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
-    const i = await loadImageFile(f),
-      u = URL.createObjectURL(f);
-    previewUrl = u;
-    const ex = parseExif(await f.arrayBuffer()),
-      rows = [
-        ['文件名', f.name],
-        ['格式', f.type || '未知'],
-        ['文件大小', formatBytes(f.size)],
-        ['像素尺寸', `${i.naturalWidth}×${i.naturalHeight}`],
-        ['宽高比', (i.naturalWidth / i.naturalHeight).toFixed(4)],
-        ['相机品牌', ex.make || '未记录'],
-        ['相机型号', ex.model || '未记录'],
-        ['镜头', ex.lens || '未记录'],
-        ['拍摄时间', ex.date || ex.modify || '未记录'],
-        ['拍摄地点', '未记录或未解析到 GPS'],
-        ['最后修改时间', new Date(f.lastModified).toLocaleString()],
-      ];
-    q('#preview').className = 'pro-preview';
-    q('#preview').innerHTML = `<img src="${u}" alt="图片预览">`;
-    q('#table').innerHTML = rows.map(([a, b]) => `<div>${a}</div><div>${esc(b)}</div>`).join('');
-  };
+  bindImageInput(
+    root,
+    async (f, i) => {
+      const ex = parseExif(await f.arrayBuffer()),
+        rows = [
+          ['文件名', f.name],
+          ['格式', f.type || '未知'],
+          ['文件大小', formatBytes(f.size)],
+          ['像素尺寸', `${i.naturalWidth}×${i.naturalHeight}`],
+          ['宽高比', (i.naturalWidth / i.naturalHeight).toFixed(4)],
+          ['相机品牌', ex.make || '未记录'],
+          ['相机型号', ex.model || '未记录'],
+          ['镜头', ex.lens || '未记录'],
+          ['拍摄时间', ex.date || ex.modify || '未记录'],
+          ['拍摄地点', '未记录或未解析到 GPS'],
+          ['最后修改时间', new Date(f.lastModified).toLocaleString()],
+        ];
+      q('#preview').className = 'pro-preview';
+      i.alt = '图片预览';
+      q('#preview').replaceChildren(i);
+      q('#table').innerHTML = rows.map(([a, b]) => `<div>${a}</div><div>${esc(b)}</div>`).join('');
+    },
+    () => {
+      q('#table').replaceChildren();
+      q('#preview').replaceChildren();
+    },
+  );
 }
 const imageFile = (f) => f && /^image\/(jpeg|png|webp|gif|bmp)$/i.test(f.type);
 function fileDrop(id, multiple = true) {
@@ -1738,6 +1782,7 @@ function iconSizeEditor(root) {
     padding = root.querySelector('#iconPadding'),
     radius = root.querySelector('#iconRadius');
   let outputs = [];
+  root.addEventListener('dispose', () => outputs.forEach((o) => URL.revokeObjectURL(o.url)), { once: true });
   padding.oninput = () => (root.querySelector('#paddingText').textContent = `${padding.value}%`);
   radius.oninput = () => (root.querySelector('#radiusText').textContent = `${radius.value}%`);
   root.querySelector('#addIconSize').onclick = () => {
@@ -1800,6 +1845,7 @@ function iconSizeEditor(root) {
       }
       x.drawImage(img, (size - dw) / 2, (size - dh) / 2, dw, dh);
       const blob = await toBlob(c, 'image/png');
+      if (!root.isConnected) return;
       outputs.push({ blob, url: URL.createObjectURL(blob), name: `${safe(f.name)}-${size}x${size}.png`, size });
     }
     results.className = 'icon-result-grid';
@@ -1826,32 +1872,23 @@ function iconSizeEditor(root) {
 function svgPngTool(el) {
   el.innerHTML = panel('SVG 文本', 'PNG 预览');
   el.querySelector('#controls').innerHTML = '<button id="go" class="primary">转换</button>';
-  let sourceUrl;
-  el.querySelector('#go').onclick = () => {
-    if (sourceUrl) URL.revokeObjectURL(sourceUrl);
-    const blob = new Blob([el.querySelector('#input').value], { type: 'image/svg+xml' }),
-      img = new Image();
-    sourceUrl = URL.createObjectURL(blob);
-    img.onload = () => {
-      URL.revokeObjectURL(sourceUrl);
-      sourceUrl = null;
-      const c = document.createElement('canvas');
-      c.width = img.width || 512;
-      c.height = img.height || 512;
+  let run = 0;
+  el.querySelector('#go').onclick = async () => {
+    const current = ++run;
+    el.querySelector('#outActions').replaceChildren();
+    try {
+      const source = new Blob([el.querySelector('#input').value], { type: 'image/svg+xml' });
+      const img = await loadImageFile(source, 'SVG 内容无效');
+      const c = createCanvas(img.width || 512, img.height || 512);
       c.getContext('2d').drawImage(img, 0, 0);
-      el.querySelector('#output').innerHTML = '';
-      el.querySelector('#output').append(c);
-      c.toBlob((b) => {
-        el.querySelector('#outActions').innerHTML = '<button id="dl" class="secondary">下载 PNG</button>';
-        el.querySelector('#dl').onclick = () => download('svg.png', b);
-      });
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(sourceUrl);
-      sourceUrl = null;
-      el.querySelector('#output').textContent = 'SVG 内容无效';
-    };
-    img.src = sourceUrl;
+      const blob = await toBlob(c, 'image/png');
+      if (!el.isConnected || run !== current) return;
+      el.querySelector('#output').replaceChildren(c);
+      el.querySelector('#outActions').innerHTML = '<button id="dl" class="secondary">下载 PNG</button>';
+      el.querySelector('#dl').onclick = () => download('svg.png', blob);
+    } catch (error) {
+      if (run === current) el.querySelector('#output').textContent = error.message;
+    }
   };
 }
 
@@ -1939,6 +1976,38 @@ async function cropJpeg(canvas) {
     return await mozjpegAt(canvas, 95, false);
   } catch {
     return toBlob(canvas, 'image/jpeg', 0.98);
+  }
+}
+
+// Selection can change before decoding completes. Only the current selection may paint.
+function bindImageInput(root, onReady, invalidate, onError = toast) {
+  const input = root.querySelector('#f');
+  input.onchange = async () => {
+    const file = input.files[0];
+    invalidate();
+    if (!file) return;
+    try {
+      const image = await loadImageFile(file);
+      if (root.isConnected && input.files[0] === file) await onReady(file, image);
+    } catch (error) {
+      if (root.isConnected && input.files[0] === file) onError(error.message);
+    }
+  };
+}
+
+function bindImageDrop(zone, input, select) {
+  for (const type of ['dragenter', 'dragover', 'dragleave', 'drop']) {
+    zone.addEventListener(type, (event) => {
+      event.preventDefault();
+      zone.classList.toggle('is-dragover', type === 'dragenter' || type === 'dragover');
+      if (type !== 'drop') return;
+      const files = select([...event.dataTransfer.files]);
+      if (!files.length) return;
+      const transfer = new DataTransfer();
+      for (const file of files) transfer.items.add(file);
+      input.files = transfer.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
   }
 }
 
@@ -2112,7 +2181,8 @@ const stitchTool = (() => {
       list.querySelectorAll('[data-remove]').forEach(
         (button) =>
           (button.onclick = () => {
-            items.splice(+button.closest('[data-index]').dataset.index, 1);
+            const [removed] = items.splice(+button.closest('[data-index]').dataset.index, 1);
+            URL.revokeObjectURL(removed.url);
             renderAll();
           }),
       );
@@ -2187,6 +2257,10 @@ const stitchTool = (() => {
       const loaded = await Promise.allSettled(
         selected.map(async (file) => ({ file, img: await loadImageFile(file), url: URL.createObjectURL(file) })),
       );
+      if (!root.isConnected) {
+        for (const result of loaded) if (result.status === 'fulfilled') URL.revokeObjectURL(result.value.url);
+        return;
+      }
       const failed = loaded.filter((result) => result.status === 'rejected').length;
       items.push(...loaded.filter((result) => result.status === 'fulfilled').map((result) => result.value));
       q('#files').value = '';
@@ -2283,6 +2357,7 @@ const stitchTool = (() => {
                 : { blob: await encode(c, type), label: 'PNG 原始质量', fits: false };
           const name =
             segments.length === 1 ? `${base}.${ext}` : `${base}-${String(index + 1).padStart(2, '0')}.${ext}`;
+          if (!root.isConnected) return;
           outputs.push({
             name,
             blob: result.blob,
@@ -2354,20 +2429,15 @@ const stitchTool = (() => {
       }
     };
     q('#files').onchange = (event) => addFiles(event.target.files);
-    const drop = q('#drop');
-    ['dragenter', 'dragover'].forEach((type) =>
-      drop.addEventListener(type, (event) => {
-        event.preventDefault();
-        drop.classList.add('is-dragover');
-      }),
+    bindImageDrop(q('#drop'), q('#files'), (files) => files);
+    root.addEventListener(
+      'dispose',
+      () => {
+        items.forEach((item) => URL.revokeObjectURL(item.url));
+        clearOutputs();
+      },
+      { once: true },
     );
-    ['dragleave', 'drop'].forEach((type) =>
-      drop.addEventListener(type, (event) => {
-        event.preventDefault();
-        drop.classList.remove('is-dragover');
-      }),
-    );
-    drop.addEventListener('drop', (event) => addFiles(event.dataTransfer.files));
     q('#clear').onclick = () => {
       items.forEach((item) => URL.revokeObjectURL(item.url));
       items = [];
@@ -2699,25 +2769,31 @@ function imageWorkbench(root) {
     q('#type').value = 'same';
     updateSuggestion();
   };
-  q('#f').onchange = async () => {
-    file = q('#f').files[0];
-    if (!file) {
-      img = null;
-      syncActionState();
-      return;
-    }
-    try {
-      img = await loadImageFile(file);
+  root.addEventListener(
+    'dispose',
+    () => {
+      run++;
+      if (url) URL.revokeObjectURL(url);
+    },
+    { once: true },
+  );
+  bindImageInput(
+    root,
+    (selected, image) => {
+      file = selected;
+      img = image;
       ratio = img.naturalWidth / img.naturalHeight;
       reset();
       q('#sum').textContent = '图片已载入，可开始处理';
       syncActionState();
-    } catch (error) {
+    },
+    () => {
       img = null;
-      q('#sum').textContent = error.message;
-      syncActionState();
-    }
-  };
+      file = null;
+      invalidate();
+    },
+    (message) => (q('#sum').textContent = message),
+  );
   q('#w').oninput = () => {
     if (q('#lock').checked) q('#h').value = Math.round((+q('#w').value || 1) / ratio);
     updateSuggestion();
@@ -2768,26 +2844,10 @@ function imageWorkbench(root) {
     reset();
     invalidate();
   };
-  const drop = q('.drop-zone');
-  ['dragenter', 'dragover'].forEach((type) =>
-    drop.addEventListener(type, (e) => {
-      e.preventDefault();
-      drop.classList.add('is-dragover');
-    }),
-  );
-  ['dragleave', 'drop'].forEach((type) =>
-    drop.addEventListener(type, (e) => {
-      e.preventDefault();
-      drop.classList.remove('is-dragover');
-    }),
-  );
-  drop.addEventListener('drop', (e) => {
-    const dropped = [...e.dataTransfer.files].find((f) => /^image\/(png|jpeg)$/.test(f.type));
-    if (!dropped) return toast('请拖入 JPG 或 PNG 图片');
-    const dt = new DataTransfer();
-    dt.items.add(dropped);
-    q('#f').files = dt.files;
-    q('#f').dispatchEvent(new Event('change', { bubbles: true }));
+  bindImageDrop(q('.drop-zone'), q('#f'), (files) => {
+    const selected = files.find((f) => /^image\/(png|jpeg)$/.test(f.type));
+    if (!selected) toast('请拖入 JPG 或 PNG 图片');
+    return selected ? [selected] : [];
   });
   q('#go').onclick = async () => {
     if (!img || !file) return toast('请选择图片');
@@ -2807,11 +2867,14 @@ function imageWorkbench(root) {
     q('#rm').innerHTML = '';
     q('#go').disabled = true;
     q('#dl').classList.add('hidden');
+    const progress = (message) => {
+      if (current === run) q('#out').textContent = message;
+    };
     try {
       const result = compress
         ? type === 'image/jpeg'
-          ? await encodeJpegTarget(c, target, (msg) => (q('#out').textContent = msg))
-          : await encodePngTarget(c, target, (msg) => (q('#out').textContent = msg))
+          ? await encodeJpegTarget(c, target, progress)
+          : await encodePngTarget(c, target, progress)
         : {
             blob: await encodeOriginalQuality(c, type),
             label: type === 'image/jpeg' ? 'MozJPEG 98%' : 'PNG 原始质量',
@@ -2840,10 +2903,11 @@ function imageWorkbench(root) {
         `原图 ${formatBytes(file.size)} → 结果 ${formatBytes(out.size)} · 减少 ${Math.max(0, Math.round((1 - out.size / file.size) * 100))}%`;
       q('#dl').classList.remove('hidden');
     } catch (e) {
+      if (current !== run) return;
       q('#out').className = 'pro-preview empty-state';
       q('#out').textContent = `处理失败：${e.message}`;
     } finally {
-      q('#go').disabled = false;
+      if (current === run) syncActionState();
     }
   };
   q('#dl').onclick = () => out && download(name, out);
@@ -3032,6 +3096,7 @@ function qrTool(container) {
   let generating = false;
   let rerun = false;
   let timer = 0;
+  root.addEventListener('dispose', () => clearTimeout(timer), { once: true });
 
   const setMessage = (text, type = '') => {
     const node = get('qrMessage');
@@ -3047,8 +3112,9 @@ function qrTool(container) {
       return;
     }
     preview.classList.remove('hidden');
-    preview.innerHTML = `<img alt="Logo 预览"><span><b>${iconName || '已上传图标'}</b><small>生成时将放在二维码中心</small></span>`;
-    preview.querySelector('img').src = iconImage.src;
+    preview.innerHTML = `<img alt="Logo 预览"><span><b>${esc(iconName || '已上传图标')}</b><small>生成时将放在二维码中心</small></span>`;
+    iconImage.alt = 'Logo 预览';
+    preview.querySelector('img').replaceWith(iconImage);
   };
 
   const drawLogo = (ctx, size) => {
@@ -3225,20 +3291,34 @@ function qrReadTool(el) {
 
 ;
 /* tools/text.js */
-const safeMarkdown = (s) => {
-  const html = marked.parse(String(s || ''));
-  const doc = new DOMParser().parseFromString(html, 'text/html');
-  doc.querySelectorAll('script,style,iframe,object,embed,form').forEach((node) => node.remove());
-  doc.querySelectorAll('*').forEach((node) => {
-    [...node.attributes].forEach((attr) => {
-      const name = attr.name.toLowerCase(),
-        value = attr.value.trim().toLowerCase();
-      if (name.startsWith('on') || ((name === 'href' || name === 'src') && value.startsWith('javascript:')))
-        node.removeAttribute(attr.name);
-    });
-  });
-  return doc.body.innerHTML;
-};
+// Template contents are inert. Drop resource-bearing markup before attaching any nodes.
+function markdownPreview(source) {
+  const template = document.createElement('template');
+  template.innerHTML = marked.parse(source);
+  const fragment = template.content;
+  fragment
+    .querySelectorAll('script,style,iframe,object,embed,form,link,meta,base,svg,math,template')
+    .forEach((node) => node.remove());
+  for (const node of fragment.querySelectorAll('*')) {
+    for (const { name, value } of [...node.attributes]) {
+      if (name === 'href' && node.localName === 'a') {
+        try {
+          if (
+            ['http:', 'https:', 'mailto:', 'tel:'].includes(new URL(value, document.baseURI).protocol) ||
+            value.startsWith('#')
+          )
+            continue;
+        } catch {}
+      }
+      if (name === 'src' && node.localName === 'img' && /^data:image\//i.test(value)) continue;
+      if (['alt', 'title', 'colspan', 'rowspan', 'align', 'start', 'disabled', 'checked', 'type'].includes(name))
+        continue;
+      if (name === 'class' && node.localName === 'code' && /^language-[\w-]+$/.test(value)) continue;
+      node.removeAttribute(name);
+    }
+  }
+  return fragment;
+}
 function base64Tool(el) {
   textButtons(
     el,
@@ -3260,11 +3340,7 @@ function htmlEntityTool(el) {
   const d = document.createElement('textarea');
   textButtons(
     el,
-    [
-      '编码',
-      (s) =>
-        s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]),
-    ],
+    ['编码', esc],
     [
       '解码',
       (s) => {
@@ -3277,7 +3353,7 @@ function htmlEntityTool(el) {
 function markdownTool(el) {
   el.innerHTML = panel('Markdown', '预览');
   el.querySelector('#input').oninput = () =>
-    (el.querySelector('#output').innerHTML = safeMarkdown(el.querySelector('#input').value));
+    el.querySelector('#output').replaceChildren(markdownPreview(el.querySelector('#input').value));
   el.querySelector('#input').value = '# Suria Tools\n\n输入 Markdown 即时预览。';
   el.querySelector('#input').dispatchEvent(new Event('input'));
 }
@@ -3801,7 +3877,7 @@ const tools = Object.freeze([
     'JSON 键排序',
     '递归排序 JSON 对象键',
     'json sort',
-    xText((s) => JSON.stringify(extraSort(JSON.parse(s)), null, 2)),
+    xText((s) => JSON.stringify(sortJsonKeys(JSON.parse(s)), null, 2)),
     { sample: '{"z":1,"a":{"d":4,"b":2}}' },
   ),
   tool('csv-json', '开发工具', 'CSV', 'CSV / JSON', '简单 CSV 和 JSON 数组互转', 'csv json', extraCsv, {
@@ -3958,17 +4034,10 @@ const mountTool = (() => {
   };
 
   const loadedScripts = new Map();
-  const $one = (selector, root = document) => root.querySelector(selector);
-  const $all = (selector, root = document) => [...root.querySelectorAll(selector)];
 
   function loadScript(src) {
     if (loadedScripts.has(src)) return loadedScripts.get(src);
     const task = new Promise((resolve, reject) => {
-      const existing = [...document.scripts].find((script) => script.src && script.src.endsWith(src));
-      if (existing) {
-        resolve(true);
-        return;
-      }
       const script = document.createElement('script');
       const timer = setTimeout(() => {
         script.remove();
@@ -3996,7 +4065,10 @@ const mountTool = (() => {
     const dep = tool.dependency;
     if (!dep || window[dep.global]) return;
     await loadScript(dep.src);
-    if (!window[dep.global]) throw new Error(`${dep.label}不可用`);
+    if (!window[dep.global]) {
+      loadedScripts.delete(dep.src);
+      throw new Error(`${dep.label}不可用`);
+    }
   }
 
   function toolGuide(tool) {
@@ -4004,14 +4076,14 @@ const mountTool = (() => {
   }
 
   function status(root, message, type = 'info') {
-    const node = $one('.ux-status', root);
+    const node = q(root, '.ux-status');
     if (!node) return;
     node.className = `ux-status ${type}`;
     node.textContent = message;
   }
 
   function meaningfulOutput(root) {
-    const candidates = $all('.output,pre,code,canvas,.preview,img', root).filter((node) => {
+    const candidates = qa(root, '.output,pre,code,canvas,.preview,img').filter((node) => {
       if (node.closest('.ux-tool-overview,.ux-tool-toolbar')) return false;
       if (node instanceof HTMLCanvasElement) return node.width > 0 && node.height > 0;
       if (node instanceof HTMLImageElement) return !!node.src;
@@ -4067,8 +4139,8 @@ const mountTool = (() => {
       status(root, '这个工具暂未配置示例，请直接输入内容', 'warning');
       return;
     }
-    const textarea = $one('textarea', root);
-    const textInput = $all('input', root).find(
+    const textarea = q(root, 'textarea');
+    const textInput = qa(root, 'input').find(
       (input) =>
         !['file', 'button', 'checkbox', 'radio', 'range', 'color', 'date', 'datetime-local', 'number'].includes(
           input.type,
@@ -4124,7 +4196,7 @@ const mountTool = (() => {
   }
 
   function addTextareaUtilities(root) {
-    $all('textarea', root).forEach((textarea) => {
+    qa(root, 'textarea').forEach((textarea) => {
       if (textarea.dataset.uxReady) return;
       textarea.dataset.uxReady = '1';
       const meta = document.createElement('div');
@@ -4140,7 +4212,7 @@ const mountTool = (() => {
   }
 
   function addFileUtilities(root, tool) {
-    $all('input[type="file"]', root).forEach((input) => {
+    qa(root, 'input[type="file"]').forEach((input) => {
       if (input.dataset.uxReady) return;
       input.dataset.uxReady = '1';
       const meta = document.createElement('div');
@@ -4149,51 +4221,57 @@ const mountTool = (() => {
       input.insertAdjacentElement('afterend', meta);
 
       let preview = null;
-      input.addEventListener('change', () => {
-        const files = [...(input.files || [])];
-        if (!files.length) {
-          meta.textContent = '尚未选择文件';
+      input.addEventListener(
+        'change',
+        (event) => {
           preview?.remove();
-          return;
-        }
-        const tooLarge = files.find((file) => file.size > MAX_FILE_BYTES);
-        if (tooLarge) {
-          input.value = '';
-          meta.textContent = '文件超过 40MB，已取消读取';
-          status(root, '文件过大，请压缩后重试', 'error');
-          return;
-        }
-        const total = files.reduce((sum, file) => sum + file.size, 0);
-        meta.textContent = `${files.length} 个文件 · ${formatBytes(total)}`;
-        status(root, files.length > 1 ? `已选择 ${files.length} 个文件` : `已选择 ${files[0].name}`, 'success');
+          const files = [...(input.files || [])];
+          if (!files.length) {
+            meta.textContent = '尚未选择文件';
+            return;
+          }
+          const tooLarge = files.find((file) => file.size > MAX_FILE_BYTES);
+          if (tooLarge) {
+            event.stopImmediatePropagation();
+            input.value = '';
+            meta.textContent = '文件超过 40MB，已取消读取';
+            status(root, '文件过大，请压缩后重试', 'error');
+            return;
+          }
+          const total = files.reduce((sum, file) => sum + file.size, 0);
+          meta.textContent = `${files.length} 个文件 · ${formatBytes(total)}`;
+          status(root, files.length > 1 ? `已选择 ${files.length} 个文件` : `已选择 ${files[0].name}`, 'success');
 
-        if (tool.cat === '图片工具' && files[0].type.startsWith('image/')) {
-          preview?.remove();
-          preview = document.createElement('div');
-          preview.className = 'ux-upload-preview';
-          const url = URL.createObjectURL(files[0]);
-          preview.innerHTML = `<img src="${url}" alt="上传图片预览"><div><b>${esc(files[0].name)}</b><small>${formatBytes(files[0].size)}</small></div>`;
-          preview.querySelector('img').addEventListener(
-            'load',
-            (event) => {
-              const img = event.currentTarget;
-              const small = preview.querySelector('small');
-              small.textContent += ` · ${img.naturalWidth}×${img.naturalHeight}`;
-              URL.revokeObjectURL(url);
-            },
-            { once: true },
-          );
-          meta.insertAdjacentElement('afterend', preview);
-        }
-      });
+          if (tool.cat === '图片工具' && files[0].type.startsWith('image/')) {
+            preview = document.createElement('div');
+            preview.className = 'ux-upload-preview';
+            const url = URL.createObjectURL(files[0]);
+            preview.innerHTML = `<img src="${url}" alt="上传图片预览"><div><b>${esc(files[0].name)}</b><small>${formatBytes(files[0].size)}</small></div>`;
+            const img = preview.querySelector('img');
+            img.onerror = () => URL.revokeObjectURL(url);
+            img.addEventListener(
+              'load',
+              (event) => {
+                const img = event.currentTarget;
+                const small = img.parentElement.querySelector('small');
+                small.textContent += ` · ${img.naturalWidth}×${img.naturalHeight}`;
+                URL.revokeObjectURL(url);
+              },
+              { once: true },
+            );
+            meta.insertAdjacentElement('afterend', preview);
+          }
+        },
+        { capture: true },
+      );
     });
   }
 
   function improveInputs(root, tool) {
-    $all('button', root).forEach((button) => {
+    qa(root, 'button').forEach((button) => {
       if (!button.type) button.type = 'button';
     });
-    $all('input,textarea,select', root).forEach((control) => {
+    qa(root, 'input,textarea,select').forEach((control) => {
       if (!control.getAttribute('autocomplete')) control.setAttribute('autocomplete', 'off');
     });
     addTextareaUtilities(root);
@@ -4202,16 +4280,16 @@ const mountTool = (() => {
     const today = new Date();
     const dateValue = today.toISOString().slice(0, 10);
     const dateTimeValue = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-    $all('input[type="date"]', root).forEach((input) => {
+    qa(root, 'input[type="date"]').forEach((input) => {
       if (!input.value) input.value = dateValue;
     });
-    $all('input[type="datetime-local"]', root).forEach((input) => {
+    qa(root, 'input[type="datetime-local"]').forEach((input) => {
       if (!input.value) input.value = dateTimeValue;
     });
   }
 
   function observeResults(root) {
-    const outputs = $all('.output,pre,canvas,.preview', root);
+    const outputs = qa(root, '.output,pre,canvas,.preview');
     const update = () => {
       const has = !!meaningfulOutput(root);
       root.classList.toggle('ux-has-result', has);
@@ -4229,7 +4307,7 @@ const mountTool = (() => {
     root.addEventListener('keydown', (event) => {
       if (event.isComposing || event.keyCode === 229) return;
       if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
-        const run = $all('button', root).find(
+        const run = qa(root, 'button').find(
           (button) => button.matches('.primary,#go,#a,#toDate,#toTs') && !button.closest('.ux-tool-toolbar'),
         );
         if (run) {
@@ -4260,7 +4338,7 @@ const mountTool = (() => {
         <div><h3>${esc(tool.name)}暂时无法运行</h3><p>${esc(error?.message || '浏览器未提供所需能力')}</p><small>可刷新页面重试，或使用最新版 Chrome、Edge、Safari。</small></div>
         <button type="button" class="primary" data-retry>重新加载</button>
       </section>`;
-    $one('[data-retry]', root)?.addEventListener('click', reset);
+    q(root, '[data-retry]')?.addEventListener('click', reset);
   }
 
   return async (id, root, reset) => {
@@ -4279,5 +4357,5 @@ const mountTool = (() => {
   };
 })();
 
-return {tools,mountTool};
+return {tools,mountTool,esc};
 })().mountTool;

@@ -1,5 +1,5 @@
 // Dependency-free build. Runtime registration also produces the static catalog.
-import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, existsSync, unlinkSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import vm from 'node:vm';
@@ -28,9 +28,9 @@ ${read(p)}`,
 const body = `(()=>{
 'use strict';
 ${source}
-return {tools,mountTool};
+return {tools,mountTool,esc};
 })()`;
-const { tools } = vm.runInNewContext(body, {}, { timeout: 1000 });
+const { tools, esc } = vm.runInNewContext(body, {}, { timeout: 1000 });
 const catalog = tools.map(({ id, cat, icon, name, desc, keys, render, dependency }) => {
   const metadata = { id, cat, icon, name, desc, keys };
   if (
@@ -44,11 +44,6 @@ const catalog = tools.map(({ id, cat, icon, name, desc, keys, render, dependency
   return metadata;
 });
 if (new Set(catalog.map((t) => t.id)).size !== catalog.length) throw Error('Duplicate tool IDs');
-const esc = (s) =>
-  String(s).replace(
-    /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
-  );
 const card = (t) =>
   `<article class="tool-card" data-id="${esc(t.id)}" data-search="${esc(`${t.name} ${t.desc} ${t.cat} ${t.keys}`.toLowerCase())}"><button type="button" class="star" data-star="${esc(t.id)}" aria-label="收藏${esc(t.name)}" aria-pressed="false">☆</button><a class="tool-link" href="?tool=${esc(t.id)}"><div class="tool-icon">${esc(t.icon)}</div><h3>${esc(t.name)}</h3><p>${esc(t.desc)}</p><span class="ux-card-category">${esc(t.cat)}</span></a></article>`;
 const categories = [...new Set(catalog.map((t) => t.cat))];
@@ -58,9 +53,16 @@ const groups = categories
     return `<div class="category" id="tool-category-${i}"><div class="category-title"><h3>${esc(cat)}</h3><span>${list.length}</span></div><div class="tool-grid">${list.map(card).join('')}</div></div>`;
   })
   .join('');
+const check = process.argv.includes('--check');
+const hash = (body) => createHash('sha256').update(body).digest('hex').slice(0, 12);
+function emit(file, body) {
+  if (!check) return writeFileSync(file, body);
+  if (!existsSync(file) || read(file) !== body)
+    throw Error(file + ' is stale or missing. Run node scripts/build.mjs');
+}
 function asset(prefix, body, ext) {
-  const name = `${prefix}.${createHash('sha256').update(body).digest('hex').slice(0, 12)}.${ext}`;
-  writeFileSync(name, body);
+  const name = `${prefix}.${hash(body)}.${ext}`;
+  emit(name, body);
   return name;
 }
 const runtime = asset(
@@ -84,9 +86,9 @@ html = html
   .replace('<p id="resultText"></p>', `<p id="resultText">找到 ${catalog.length} 个工具</p>`)
   .replace('id="favoriteSection"', 'id="favoriteSection" class="hidden"')
   .replace('id="recentSection"', 'id="recentSection" class="hidden"');
-writeFileSync('index.html', html);
-writeFileSync('tool-catalog.json', JSON.stringify(catalog, null, 2) + '\n');
-writeFileSync(
+emit('index.html', html);
+emit('tool-catalog.json', JSON.stringify(catalog, null, 2) + '\n');
+emit(
   'runtime-assets.json',
   JSON.stringify(
     {
@@ -102,6 +104,13 @@ writeFileSync(
     2,
   ) + '\n',
 );
+// Only prune intact obsolete generated bundles. Never delete hand-edited content.
+for (const file of readdirSync('.')) {
+  if (file === runtime || file === styles || !/^(runtime\.[0-9a-f]{12}\.js|tools\.[0-9a-f]{12}\.css)$/.test(file))
+    continue;
+  if (check || hash(read(file)) !== file.split('.')[1]) throw Error('Unexpected bundle: ' + file);
+  unlinkSync(file);
+}
 console.log(
   JSON.stringify(
     {

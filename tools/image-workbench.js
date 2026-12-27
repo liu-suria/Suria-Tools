@@ -285,25 +285,31 @@ function imageWorkbench(root) {
     q('#type').value = 'same';
     updateSuggestion();
   };
-  q('#f').onchange = async () => {
-    file = q('#f').files[0];
-    if (!file) {
-      img = null;
-      syncActionState();
-      return;
-    }
-    try {
-      img = await loadImageFile(file);
+  root.addEventListener(
+    'dispose',
+    () => {
+      run++;
+      if (url) URL.revokeObjectURL(url);
+    },
+    { once: true },
+  );
+  bindImageInput(
+    root,
+    (selected, image) => {
+      file = selected;
+      img = image;
       ratio = img.naturalWidth / img.naturalHeight;
       reset();
       q('#sum').textContent = '图片已载入，可开始处理';
       syncActionState();
-    } catch (error) {
+    },
+    () => {
       img = null;
-      q('#sum').textContent = error.message;
-      syncActionState();
-    }
-  };
+      file = null;
+      invalidate();
+    },
+    (message) => (q('#sum').textContent = message),
+  );
   q('#w').oninput = () => {
     if (q('#lock').checked) q('#h').value = Math.round((+q('#w').value || 1) / ratio);
     updateSuggestion();
@@ -354,26 +360,10 @@ function imageWorkbench(root) {
     reset();
     invalidate();
   };
-  const drop = q('.drop-zone');
-  ['dragenter', 'dragover'].forEach((type) =>
-    drop.addEventListener(type, (e) => {
-      e.preventDefault();
-      drop.classList.add('is-dragover');
-    }),
-  );
-  ['dragleave', 'drop'].forEach((type) =>
-    drop.addEventListener(type, (e) => {
-      e.preventDefault();
-      drop.classList.remove('is-dragover');
-    }),
-  );
-  drop.addEventListener('drop', (e) => {
-    const dropped = [...e.dataTransfer.files].find((f) => /^image\/(png|jpeg)$/.test(f.type));
-    if (!dropped) return toast('请拖入 JPG 或 PNG 图片');
-    const dt = new DataTransfer();
-    dt.items.add(dropped);
-    q('#f').files = dt.files;
-    q('#f').dispatchEvent(new Event('change', { bubbles: true }));
+  bindImageDrop(q('.drop-zone'), q('#f'), (files) => {
+    const selected = files.find((f) => /^image\/(png|jpeg)$/.test(f.type));
+    if (!selected) toast('请拖入 JPG 或 PNG 图片');
+    return selected ? [selected] : [];
   });
   q('#go').onclick = async () => {
     if (!img || !file) return toast('请选择图片');
@@ -393,11 +383,14 @@ function imageWorkbench(root) {
     q('#rm').innerHTML = '';
     q('#go').disabled = true;
     q('#dl').classList.add('hidden');
+    const progress = (message) => {
+      if (current === run) q('#out').textContent = message;
+    };
     try {
       const result = compress
         ? type === 'image/jpeg'
-          ? await encodeJpegTarget(c, target, (msg) => (q('#out').textContent = msg))
-          : await encodePngTarget(c, target, (msg) => (q('#out').textContent = msg))
+          ? await encodeJpegTarget(c, target, progress)
+          : await encodePngTarget(c, target, progress)
         : {
             blob: await encodeOriginalQuality(c, type),
             label: type === 'image/jpeg' ? 'MozJPEG 98%' : 'PNG 原始质量',
@@ -426,10 +419,11 @@ function imageWorkbench(root) {
         `原图 ${formatBytes(file.size)} → 结果 ${formatBytes(out.size)} · 减少 ${Math.max(0, Math.round((1 - out.size / file.size) * 100))}%`;
       q('#dl').classList.remove('hidden');
     } catch (e) {
+      if (current !== run) return;
       q('#out').className = 'pro-preview empty-state';
       q('#out').textContent = `处理失败：${e.message}`;
     } finally {
-      q('#go').disabled = false;
+      if (current === run) syncActionState();
     }
   };
   q('#dl').onclick = () => out && download(name, out);

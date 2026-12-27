@@ -106,6 +106,7 @@ function qrTool(container) {
   let generating = false;
   let rerun = false;
   let timer = 0;
+  root.addEventListener('dispose', () => clearTimeout(timer), { once: true });
 
   const setMessage = (text, type = '') => {
     const node = get('qrMessage');
@@ -121,8 +122,9 @@ function qrTool(container) {
       return;
     }
     preview.classList.remove('hidden');
-    preview.innerHTML = `<img alt="Logo 预览"><span><b>${iconName || '已上传图标'}</b><small>生成时将放在二维码中心</small></span>`;
-    preview.querySelector('img').src = iconImage.src;
+    preview.innerHTML = `<img alt="Logo 预览"><span><b>${esc(iconName || '已上传图标')}</b><small>生成时将放在二维码中心</small></span>`;
+    iconImage.alt = 'Logo 预览';
+    preview.querySelector('img').replaceWith(iconImage);
   };
 
   const drawLogo = (ctx, size) => {

@@ -277,13 +277,14 @@ function extraStatus(el) {
   el.querySelector('#go').onclick = () =>
     (el.querySelector('#output').textContent = EXTRA_STATUS[el.querySelector('#code').value] || '未收录');
 }
-function extraSort(o) {
-  if (Array.isArray(o)) return o.map(extraSort);
-  if (o && typeof o === 'object')
-    return Object.keys(o)
-      .sort()
-      .reduce((r, k) => ((r[k] = extraSort(o[k])), r), {});
-  return o;
+function sortJsonKeys(value, compare) {
+  if (Array.isArray(value)) return value.map((item) => sortJsonKeys(item, compare));
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.keys(value)
+      .sort(compare)
+      .map((key) => [key, sortJsonKeys(value[key], compare)]),
+  );
 }
 function parseCsvLine(line) {
   const cells = [];
@@ -357,14 +358,6 @@ function jsonWorkbench(root) {
     output = q(root, '#output'),
     meta = q(root, '#jsonMeta');
   const parse = () => JSON.parse(input.value);
-  const sorted = (value) =>
-    Array.isArray(value)
-      ? value.map(sorted)
-      : value && typeof value === 'object'
-        ? Object.keys(value)
-            .sort((a, b) => a.localeCompare(b))
-            .reduce((result, key) => ((result[key] = sorted(value[key])), result), {})
-        : value;
   const show = (value, message) => {
     output.textContent = value;
     meta.textContent = message;
@@ -373,7 +366,9 @@ function jsonWorkbench(root) {
     try {
       const data = parse();
       const value =
-        mode === 'minify' ? JSON.stringify(data) : JSON.stringify(mode === 'sort' ? sorted(data) : data, null, 2);
+        mode === 'minify'
+          ? JSON.stringify(data)
+          : JSON.stringify(mode === 'sort' ? sortJsonKeys(data, (a, b) => a.localeCompare(b)) : data, null, 2);
       show(
         value,
         mode === 'validate'

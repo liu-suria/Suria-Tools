@@ -23,19 +23,12 @@ const download = (name, blob) => {
 };
 const panel = (a = '输入', b = '结果') =>
   `<div class="form-grid"><div class="panel"><label>${a}</label><textarea id="input"></textarea><div id="controls" class="actions"></div></div><div class="panel"><label>${b}</label><div id="output" class="output"></div><div id="outActions" class="actions"></div></div></div>`;
-function textButtons(el, fn1, fn2) {
-  el.innerHTML = panel();
-  el.querySelector('#controls').innerHTML =
-    `<button class="primary" id="a">${fn1[0]}</button><button class="secondary" id="b">${fn2[0]}</button>`;
-  el.querySelector('#a').onclick = () => runText(fn1[1]);
-  el.querySelector('#b').onclick = () => runText(fn2[1]);
-  function runText(fn) {
-    try {
-      el.querySelector('#output').textContent = fn(el.querySelector('#input').value);
-    } catch (e) {
-      el.querySelector('#output').textContent = '处理失败：' + e.message;
-    }
-  }
+function textButtons(el, ...actions) {
+  xText(
+    (value, index) => actions[index][1](value),
+    actions.map(([label]) => label),
+    '处理失败：',
+  )(el);
 }
 function zipStore(files) {
   const chunks = [],
@@ -109,18 +102,21 @@ function zipStore(files) {
   );
   return new Blob(chunks, { type: 'application/zip' });
 }
-function xText(fn, labels = ['处理']) {
+function xText(fn, labels = ['处理'], errorPrefix = '') {
   return (el) => {
     el.innerHTML = panel();
     el.querySelector('#controls').innerHTML = labels
-      .map((x, i) => `<button class="${i ? 'secondary' : 'primary'}" data-i="${i}">${x}</button>`)
+      .map(
+        (x, i) =>
+          `<button class="${i ? 'secondary' : 'primary'}" id="${['a', 'b', 'c'][i] ?? 'action-' + i}" data-i="${i}">${x}</button>`,
+      )
       .join('');
     el.querySelector('#controls').onclick = (e) => {
       if (e.target.dataset.i === undefined) return;
       try {
         el.querySelector('#output').textContent = fn(el.querySelector('#input').value, +e.target.dataset.i);
       } catch (x) {
-        el.querySelector('#output').textContent = x.message;
+        el.querySelector('#output').textContent = errorPrefix + x.message;
       }
     };
   };

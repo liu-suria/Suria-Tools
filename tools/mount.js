@@ -13,17 +13,10 @@ const mountTool = (() => {
   };
 
   const loadedScripts = new Map();
-  const $one = (selector, root = document) => root.querySelector(selector);
-  const $all = (selector, root = document) => [...root.querySelectorAll(selector)];
 
   function loadScript(src) {
     if (loadedScripts.has(src)) return loadedScripts.get(src);
     const task = new Promise((resolve, reject) => {
-      const existing = [...document.scripts].find((script) => script.src && script.src.endsWith(src));
-      if (existing) {
-        resolve(true);
-        return;
-      }
       const script = document.createElement('script');
       const timer = setTimeout(() => {
         script.remove();
@@ -51,7 +44,10 @@ const mountTool = (() => {
     const dep = tool.dependency;
     if (!dep || window[dep.global]) return;
     await loadScript(dep.src);
-    if (!window[dep.global]) throw new Error(`${dep.label}不可用`);
+    if (!window[dep.global]) {
+      loadedScripts.delete(dep.src);
+      throw new Error(`${dep.label}不可用`);
+    }
   }
 
   function toolGuide(tool) {
@@ -59,14 +55,14 @@ const mountTool = (() => {
   }
 
   function status(root, message, type = 'info') {
-    const node = $one('.ux-status', root);
+    const node = q(root, '.ux-status');
     if (!node) return;
     node.className = `ux-status ${type}`;
     node.textContent = message;
   }
 
   function meaningfulOutput(root) {
-    const candidates = $all('.output,pre,code,canvas,.preview,img', root).filter((node) => {
+    const candidates = qa(root, '.output,pre,code,canvas,.preview,img').filter((node) => {
       if (node.closest('.ux-tool-overview,.ux-tool-toolbar')) return false;
       if (node instanceof HTMLCanvasElement) return node.width > 0 && node.height > 0;
       if (node instanceof HTMLImageElement) return !!node.src;
@@ -122,8 +118,8 @@ const mountTool = (() => {
       status(root, '这个工具暂未配置示例，请直接输入内容', 'warning');
       return;
     }
-    const textarea = $one('textarea', root);
-    const textInput = $all('input', root).find(
+    const textarea = q(root, 'textarea');
+    const textInput = qa(root, 'input').find(
       (input) =>
         !['file', 'button', 'checkbox', 'radio', 'range', 'color', 'date', 'datetime-local', 'number'].includes(
           input.type,
@@ -179,7 +175,7 @@ const mountTool = (() => {
   }
 
   function addTextareaUtilities(root) {
-    $all('textarea', root).forEach((textarea) => {
+    qa(root, 'textarea').forEach((textarea) => {
       if (textarea.dataset.uxReady) return;
       textarea.dataset.uxReady = '1';
       const meta = document.createElement('div');
@@ -195,7 +191,7 @@ const mountTool = (() => {
   }
 
   function addFileUtilities(root, tool) {
-    $all('input[type="file"]', root).forEach((input) => {
+    qa(root, 'input[type="file"]').forEach((input) => {
       if (input.dataset.uxReady) return;
       input.dataset.uxReady = '1';
       const meta = document.createElement('div');
@@ -204,51 +200,57 @@ const mountTool = (() => {
       input.insertAdjacentElement('afterend', meta);
 
       let preview = null;
-      input.addEventListener('change', () => {
-        const files = [...(input.files || [])];
-        if (!files.length) {
-          meta.textContent = '尚未选择文件';
+      input.addEventListener(
+        'change',
+        (event) => {
           preview?.remove();
-          return;
-        }
-        const tooLarge = files.find((file) => file.size > MAX_FILE_BYTES);
-        if (tooLarge) {
-          input.value = '';
-          meta.textContent = '文件超过 40MB，已取消读取';
-          status(root, '文件过大，请压缩后重试', 'error');
-          return;
-        }
-        const total = files.reduce((sum, file) => sum + file.size, 0);
-        meta.textContent = `${files.length} 个文件 · ${formatBytes(total)}`;
-        status(root, files.length > 1 ? `已选择 ${files.length} 个文件` : `已选择 ${files[0].name}`, 'success');
+          const files = [...(input.files || [])];
+          if (!files.length) {
+            meta.textContent = '尚未选择文件';
+            return;
+          }
+          const tooLarge = files.find((file) => file.size > MAX_FILE_BYTES);
+          if (tooLarge) {
+            event.stopImmediatePropagation();
+            input.value = '';
+            meta.textContent = '文件超过 40MB，已取消读取';
+            status(root, '文件过大，请压缩后重试', 'error');
+            return;
+          }
+          const total = files.reduce((sum, file) => sum + file.size, 0);
+          meta.textContent = `${files.length} 个文件 · ${formatBytes(total)}`;
+          status(root, files.length > 1 ? `已选择 ${files.length} 个文件` : `已选择 ${files[0].name}`, 'success');
 
-        if (tool.cat === '图片工具' && files[0].type.startsWith('image/')) {
-          preview?.remove();
-          preview = document.createElement('div');
-          preview.className = 'ux-upload-preview';
-          const url = URL.createObjectURL(files[0]);
-          preview.innerHTML = `<img src="${url}" alt="上传图片预览"><div><b>${esc(files[0].name)}</b><small>${formatBytes(files[0].size)}</small></div>`;
-          preview.querySelector('img').addEventListener(
-            'load',
-            (event) => {
-              const img = event.currentTarget;
-              const small = preview.querySelector('small');
-              small.textContent += ` · ${img.naturalWidth}×${img.naturalHeight}`;
-              URL.revokeObjectURL(url);
-            },
-            { once: true },
-          );
-          meta.insertAdjacentElement('afterend', preview);
-        }
-      });
+          if (tool.cat === '图片工具' && files[0].type.startsWith('image/')) {
+            preview = document.createElement('div');
+            preview.className = 'ux-upload-preview';
+            const url = URL.createObjectURL(files[0]);
+            preview.innerHTML = `<img src="${url}" alt="上传图片预览"><div><b>${esc(files[0].name)}</b><small>${formatBytes(files[0].size)}</small></div>`;
+            const img = preview.querySelector('img');
+            img.onerror = () => URL.revokeObjectURL(url);
+            img.addEventListener(
+              'load',
+              (event) => {
+                const img = event.currentTarget;
+                const small = img.parentElement.querySelector('small');
+                small.textContent += ` · ${img.naturalWidth}×${img.naturalHeight}`;
+                URL.revokeObjectURL(url);
+              },
+              { once: true },
+            );
+            meta.insertAdjacentElement('afterend', preview);
+          }
+        },
+        { capture: true },
+      );
     });
   }
 
   function improveInputs(root, tool) {
-    $all('button', root).forEach((button) => {
+    qa(root, 'button').forEach((button) => {
       if (!button.type) button.type = 'button';
     });
-    $all('input,textarea,select', root).forEach((control) => {
+    qa(root, 'input,textarea,select').forEach((control) => {
       if (!control.getAttribute('autocomplete')) control.setAttribute('autocomplete', 'off');
     });
     addTextareaUtilities(root);
@@ -257,16 +259,16 @@ const mountTool = (() => {
     const today = new Date();
     const dateValue = today.toISOString().slice(0, 10);
     const dateTimeValue = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-    $all('input[type="date"]', root).forEach((input) => {
+    qa(root, 'input[type="date"]').forEach((input) => {
       if (!input.value) input.value = dateValue;
     });
-    $all('input[type="datetime-local"]', root).forEach((input) => {
+    qa(root, 'input[type="datetime-local"]').forEach((input) => {
       if (!input.value) input.value = dateTimeValue;
     });
   }
 
   function observeResults(root) {
-    const outputs = $all('.output,pre,canvas,.preview', root);
+    const outputs = qa(root, '.output,pre,canvas,.preview');
     const update = () => {
       const has = !!meaningfulOutput(root);
       root.classList.toggle('ux-has-result', has);
@@ -284,7 +286,7 @@ const mountTool = (() => {
     root.addEventListener('keydown', (event) => {
       if (event.isComposing || event.keyCode === 229) return;
       if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
-        const run = $all('button', root).find(
+        const run = qa(root, 'button').find(
           (button) => button.matches('.primary,#go,#a,#toDate,#toTs') && !button.closest('.ux-tool-toolbar'),
         );
         if (run) {
@@ -315,7 +317,7 @@ const mountTool = (() => {
         <div><h3>${esc(tool.name)}暂时无法运行</h3><p>${esc(error?.message || '浏览器未提供所需能力')}</p><small>可刷新页面重试，或使用最新版 Chrome、Edge、Safari。</small></div>
         <button type="button" class="primary" data-retry>重新加载</button>
       </section>`;
-    $one('[data-retry]', root)?.addEventListener('click', reset);
+    q(root, '[data-retry]')?.addEventListener('click', reset);
   }
 
   return async (id, root, reset) => {

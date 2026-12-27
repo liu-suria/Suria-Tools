@@ -1,17 +1,31 @@
-const safeMarkdown = (s) => {
-  const html = marked.parse(String(s || ''));
-  const doc = new DOMParser().parseFromString(html, 'text/html');
-  doc.querySelectorAll('script,style,iframe,object,embed,form').forEach((node) => node.remove());
-  doc.querySelectorAll('*').forEach((node) => {
-    [...node.attributes].forEach((attr) => {
-      const name = attr.name.toLowerCase(),
-        value = attr.value.trim().toLowerCase();
-      if (name.startsWith('on') || ((name === 'href' || name === 'src') && value.startsWith('javascript:')))
-        node.removeAttribute(attr.name);
-    });
-  });
-  return doc.body.innerHTML;
-};
+// Template contents are inert. Drop resource-bearing markup before attaching any nodes.
+function markdownPreview(source) {
+  const template = document.createElement('template');
+  template.innerHTML = marked.parse(source);
+  const fragment = template.content;
+  fragment
+    .querySelectorAll('script,style,iframe,object,embed,form,link,meta,base,svg,math,template')
+    .forEach((node) => node.remove());
+  for (const node of fragment.querySelectorAll('*')) {
+    for (const { name, value } of [...node.attributes]) {
+      if (name === 'href' && node.localName === 'a') {
+        try {
+          if (
+            ['http:', 'https:', 'mailto:', 'tel:'].includes(new URL(value, document.baseURI).protocol) ||
+            value.startsWith('#')
+          )
+            continue;
+        } catch {}
+      }
+      if (name === 'src' && node.localName === 'img' && /^data:image\//i.test(value)) continue;
+      if (['alt', 'title', 'colspan', 'rowspan', 'align', 'start', 'disabled', 'checked', 'type'].includes(name))
+        continue;
+      if (name === 'class' && node.localName === 'code' && /^language-[\w-]+$/.test(value)) continue;
+      node.removeAttribute(name);
+    }
+  }
+  return fragment;
+}
 function base64Tool(el) {
   textButtons(
     el,
@@ -33,11 +47,7 @@ function htmlEntityTool(el) {
   const d = document.createElement('textarea');
   textButtons(
     el,
-    [
-      '编码',
-      (s) =>
-        s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]),
-    ],
+    ['编码', esc],
     [
       '解码',
       (s) => {
@@ -50,7 +60,7 @@ function htmlEntityTool(el) {
 function markdownTool(el) {
   el.innerHTML = panel('Markdown', '预览');
   el.querySelector('#input').oninput = () =>
-    (el.querySelector('#output').innerHTML = safeMarkdown(el.querySelector('#input').value));
+    el.querySelector('#output').replaceChildren(markdownPreview(el.querySelector('#input').value));
   el.querySelector('#input').value = '# Suria Tools\n\n输入 Markdown 即时预览。';
   el.querySelector('#input').dispatchEvent(new Event('input'));
 }

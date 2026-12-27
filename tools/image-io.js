@@ -82,3 +82,35 @@ async function cropJpeg(canvas) {
     return toBlob(canvas, 'image/jpeg', 0.98);
   }
 }
+
+// Selection can change before decoding completes. Only the current selection may paint.
+function bindImageInput(root, onReady, invalidate, onError = toast) {
+  const input = root.querySelector('#f');
+  input.onchange = async () => {
+    const file = input.files[0];
+    invalidate();
+    if (!file) return;
+    try {
+      const image = await loadImageFile(file);
+      if (root.isConnected && input.files[0] === file) await onReady(file, image);
+    } catch (error) {
+      if (root.isConnected && input.files[0] === file) onError(error.message);
+    }
+  };
+}
+
+function bindImageDrop(zone, input, select) {
+  for (const type of ['dragenter', 'dragover', 'dragleave', 'drop']) {
+    zone.addEventListener(type, (event) => {
+      event.preventDefault();
+      zone.classList.toggle('is-dragover', type === 'dragenter' || type === 'dragover');
+      if (type !== 'drop') return;
+      const files = select([...event.dataTransfer.files]);
+      if (!files.length) return;
+      const transfer = new DataTransfer();
+      for (const file of files) transfer.items.add(file);
+      input.files = transfer.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  }
+}

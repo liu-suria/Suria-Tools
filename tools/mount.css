@@ -47,13 +47,6 @@
 .ux-error-icon{display:grid;place-items:center;width:48px;height:48px;border-radius:15px;background:color-mix(in srgb,var(--danger) 12%,var(--panel));color:var(--danger);font-size:24px;font-weight:900}
 .ux-error-card h3{margin:0 0 6px}.ux-error-card p{margin:0 0 5px;color:var(--danger)}.ux-error-card small{color:var(--muted)}
 
-.ux-card-category{position:absolute;right:13px;bottom:11px;max-width:82px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:10px;opacity:.72}
-.tool-card:has(.ux-card-category) p{padding-right:55px}
-.tool-card:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 30%,transparent);outline-offset:2px}
-
-.ux-search-clear{position:absolute;right:42px;top:50%;display:none;place-items:center;width:26px;height:26px;transform:translateY(-50%);border:0;border-radius:8px;background:var(--soft);color:var(--muted);cursor:pointer;font-size:18px;line-height:1}
-.ux-search-clear.show{display:grid}.ux-search-clear:hover{background:var(--accent-soft);color:var(--accent)}
-
 @media(max-width:840px){
  .ux-tool-root{gap:12px}
  .ux-tool-overview{grid-template-columns:42px minmax(0,1fr);padding:13px}
@@ -67,9 +60,6 @@
  .ux-tool-root textarea{min-height:190px}
  .ux-error-card{grid-template-columns:42px minmax(0,1fr)}
  .ux-error-card button{grid-column:1/-1}
- .ux-card-category{display:none}
- .ux-search-clear{right:10px}
- .topbar .search kbd{display:none}
 }
 
 @media(prefers-reduced-motion:reduce){.ux-loading-card span{animation:none}}

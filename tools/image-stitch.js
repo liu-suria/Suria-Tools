@@ -166,7 +166,8 @@ const stitchTool = (() => {
       list.querySelectorAll('[data-remove]').forEach(
         (button) =>
           (button.onclick = () => {
-            items.splice(+button.closest('[data-index]').dataset.index, 1);
+            const [removed] = items.splice(+button.closest('[data-index]').dataset.index, 1);
+            URL.revokeObjectURL(removed.url);
             renderAll();
           }),
       );
@@ -241,6 +242,10 @@ const stitchTool = (() => {
       const loaded = await Promise.allSettled(
         selected.map(async (file) => ({ file, img: await loadImageFile(file), url: URL.createObjectURL(file) })),
       );
+      if (!root.isConnected) {
+        for (const result of loaded) if (result.status === 'fulfilled') URL.revokeObjectURL(result.value.url);
+        return;
+      }
       const failed = loaded.filter((result) => result.status === 'rejected').length;
       items.push(...loaded.filter((result) => result.status === 'fulfilled').map((result) => result.value));
       q('#files').value = '';
@@ -337,6 +342,7 @@ const stitchTool = (() => {
                 : { blob: await encode(c, type), label: 'PNG 原始质量', fits: false };
           const name =
             segments.length === 1 ? `${base}.${ext}` : `${base}-${String(index + 1).padStart(2, '0')}.${ext}`;
+          if (!root.isConnected) return;
           outputs.push({
             name,
             blob: result.blob,
@@ -408,20 +414,15 @@ const stitchTool = (() => {
       }
     };
     q('#files').onchange = (event) => addFiles(event.target.files);
-    const drop = q('#drop');
-    ['dragenter', 'dragover'].forEach((type) =>
-      drop.addEventListener(type, (event) => {
-        event.preventDefault();
-        drop.classList.add('is-dragover');
-      }),
+    bindImageDrop(q('#drop'), q('#files'), (files) => files);
+    root.addEventListener(
+      'dispose',
+      () => {
+        items.forEach((item) => URL.revokeObjectURL(item.url));
+        clearOutputs();
+      },
+      { once: true },
     );
-    ['dragleave', 'drop'].forEach((type) =>
-      drop.addEventListener(type, (event) => {
-        event.preventDefault();
-        drop.classList.remove('is-dragover');
-      }),
-    );
-    drop.addEventListener('drop', (event) => addFiles(event.dataTransfer.files));
     q('#clear').onclick = () => {
       items.forEach((item) => URL.revokeObjectURL(item.url));
       items = [];

@@ -1,5 +1,5 @@
 const toast = (s) => {
-  const el = $('#toast');
+  const el = document.getElementById('toast');
   el.textContent = s;
   el.classList.add('show');
   clearTimeout(toast.t);
@@ -196,17 +196,22 @@ const toast = (s) => {
     menu.classList.toggle('open', show);
     $('#recentMenuButton').setAttribute('aria-expanded', String(show));
   }
-  menu.onmouseenter = () => showMenu(true);
+  menu.onpointerenter = (event) => {
+    if (event.pointerType !== 'mouse') return;
+    clearTimeout(closeTimer);
+    if (!menu.classList.contains('open')) closeTimer = setTimeout(() => showMenu(true), 150);
+  };
   menu.onmouseleave = () => {
+    clearTimeout(closeTimer);
     closeTimer = setTimeout(() => showMenu(false), 90);
   };
   menu.onfocusout = (event) => {
     if (!menu.contains(event.relatedTarget)) showMenu(false);
   };
-  $('#recentMenuButton').onclick = (event) =>
-    showMenu((event.detail > 0 && menu.matches(':hover')) || !menu.classList.contains('open'));
+  $('#recentMenuButton').onclick = () => showMenu(!menu.classList.contains('open'));
   document.addEventListener('click', (event) => {
     if (!menu.contains(event.target)) showMenu(false);
+    if (event.target.closest('#toolBody')) return;
     const star = event.target.closest('[data-star]');
     if (star) {
       event.preventDefault();

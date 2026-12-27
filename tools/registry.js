@@ -171,7 +171,7 @@ const tools = Object.freeze([
     'JSON 键排序',
     '递归排序 JSON 对象键',
     'json sort',
-    xText((s) => JSON.stringify(extraSort(JSON.parse(s)), null, 2)),
+    xText((s) => JSON.stringify(sortJsonKeys(JSON.parse(s)), null, 2)),
     { sample: '{"z":1,"a":{"d":4,"b":2}}' },
   ),
   tool('csv-json', '开发工具', 'CSV', 'CSV / JSON', '简单 CSV 和 JSON 数组互转', 'csv json', extraCsv, {

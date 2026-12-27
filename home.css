@@ -3,6 +3,10 @@
 .tool-link:focus-visible{outline:2px solid var(--accent,#ff6f91);outline-offset:5px;border-radius:8px}
 .tool-card .star{z-index:1}
 .ux-card-category{display:inline-block;margin-top:12px;font-size:11px;color:var(--muted)}
-.category,#recentSection{scroll-margin-top:100px}
+.category,#recentSection{scroll-margin-top:calc(var(--suria-topbar-height) + 18px)}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+.ux-search-clear{position:absolute;right:42px;top:50%;display:none;place-items:center;width:26px;height:26px;transform:translateY(-50%);border:0;border-radius:8px;background:var(--soft);color:var(--muted);cursor:pointer;font-size:18px;line-height:1}
+.ux-search-clear.show{display:grid}.ux-search-clear:hover{background:var(--accent-soft);color:var(--accent)}
+
+@media(max-width:840px){.ux-search-clear{right:10px}.topbar .search kbd{display:none}}
