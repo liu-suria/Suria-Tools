@@ -462,3 +462,6 @@ function secureString(chars, length) {
   crypto.getRandomValues(values);
   return [...values].map((value) => chars[value % chars.length]).join('');
 }
+const curlAxiosTool = extraCurl('axios');
+const curlPythonTool = extraCurl('python');
+const jsonSortTool = xText((s) => JSON.stringify(sortJsonKeys(JSON.parse(s)), null, 2));

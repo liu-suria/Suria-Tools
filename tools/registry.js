@@ -156,8 +156,8 @@ const tools = Object.freeze([
         'curl -X POST https://api.example.com/tools -H \'Content-Type: application/json\' -d \'{"name":"Suria Tools"}\'',
     },
   ),
-  tool('curl-axios', '开发工具', 'Ax', 'Curl 转 Axios', 'Curl 转 Axios 配置', 'curl axios', extraCurl('axios')),
-  tool('curl-python', '开发工具', 'Py', 'Curl 转 Python', 'Curl 转 requests', 'curl python', extraCurl('python')),
+  tool('curl-axios', '开发工具', 'Ax', 'Curl 转 Axios', 'Curl 转 Axios 配置', 'curl axios', curlAxiosTool),
+  tool('curl-python', '开发工具', 'Py', 'Curl 转 Python', 'Curl 转 requests', 'curl python', curlPythonTool),
   tool('env-json', '开发工具', '.env', '.env / JSON', '环境变量和 JSON 双向转换', 'env json', extraEnv, {
     sample: 'APP_NAME=Suria Tools\nAPP_ENV=production\nDEBUG=false',
   }),
@@ -171,7 +171,7 @@ const tools = Object.freeze([
     'JSON 键排序',
     '递归排序 JSON 对象键',
     'json sort',
-    xText((s) => JSON.stringify(sortJsonKeys(JSON.parse(s)), null, 2)),
+    jsonSortTool,
     { sample: '{"z":1,"a":{"d":4,"b":2}}' },
   ),
   tool('csv-json', '开发工具', 'CSV', 'CSV / JSON', '简单 CSV 和 JSON 数组互转', 'csv json', extraCsv, {
@@ -208,7 +208,7 @@ const tools = Object.freeze([
     '完整 URI 编解码',
     '使用 encodeURI 和 decodeURI',
     'uri encode',
-    xText((s, i) => (i === 0 ? encodeURI(s) : decodeURI(s)), ['编码', '解码']),
+    uriFullTool,
     { sample: 'https://example.com/工具箱/图片压缩?q=本地处理' },
   ),
   tool('unicode', '编码工具', 'U+', 'Unicode 转换', '中文与 Unicode 转义互转', 'unicode escape', unicodeTool, {
@@ -228,12 +228,8 @@ const tools = Object.freeze([
   }),
 
   tool('timestamp', '时间工具', '◷', '时间戳转换', '时间戳与日期时间互转', 'unix timestamp', timestampWorkbench),
-  tool('date-calc', '时间工具', '▣', '日期计算', '计算两个日期相差天数', 'days date', (root) =>
-    dateWorkbench(root, false),
-  ),
-  tool('workday', '时间工具', '工', '工作日计算', '统计周一至周五工作日', 'weekday business', (root) =>
-    dateWorkbench(root, true),
-  ),
+  tool('date-calc', '时间工具', '▣', '日期计算', '计算两个日期相差天数', 'days date', dateCalcTool),
+  tool('workday', '时间工具', '工', '工作日计算', '统计周一至周五工作日', 'weekday business', workdayTool),
   tool('countdown', '时间工具', '⌛', '倒计时', '计算距离目标日期的时间', 'countdown timer', countdownTool),
   tool('age', '时间工具', '🎂', '年龄计算', '计算年龄与已生活天数', 'birthday age', ageTool),
   tool('cron', '时间工具', '⏱', 'Cron 生成器', '生成常用 Cron 表达式', 'schedule cron', cronTool),

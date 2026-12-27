@@ -266,3 +266,4 @@ const promptCompressTool = xText((s) =>
     .replace(/(?:请|帮我|麻烦你)[，,]?/g, '')
     .trim(),
 );
+const uriFullTool = xText((s, i) => (i === 0 ? encodeURI(s) : decodeURI(s)), ['编码', '解码']);

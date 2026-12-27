@@ -80,7 +80,7 @@ const toast = (s) => {
       remove = ids.includes(id);
     set('favorites', remove ? ids.filter((x) => x !== id) : [id, ...ids]);
     saved();
-    if (window.renderSuriaTool) toast(remove ? '已取消收藏' : '已收藏');
+    if (mountTool) toast(remove ? '已取消收藏' : '已收藏');
   }
   function recordUsage(id) {
     const value = get('usage', {});
@@ -119,9 +119,12 @@ const toast = (s) => {
     showSavedSections();
   }
 
-  let runtime, stylesheet;
+  const chunks = '__CHUNKS__';
+  const assets = new Map(), modules = new Map();
+  let mountTool;
   function load(tag, url) {
-    return new Promise((resolve, reject) => {
+    if (assets.has(url)) return assets.get(url);
+    const task = new Promise((resolve, reject) => {
       const el = document.createElement(tag);
       if (tag === 'script') {
         el.src = url;
@@ -130,14 +133,50 @@ const toast = (s) => {
         el.rel = 'stylesheet';
         el.href = url;
       }
-      el.onload = resolve;
+      el.onload = () => {
+        if (tag === 'script' && !el.suria) return el.onerror();
+        resolve(el.suria);
+      };
       el.onerror = () => {
+        assets.delete(url);
         el.remove();
         reject(new Error('加载失败，请检查网络后重试'));
       };
       document.head.append(el);
     });
+    assets.set(url, task);
+    return task;
   }
+  function prepare(card) {
+    const url = chunks[card.dataset.chunk];
+    if (modules.has(url)) return modules.get(url);
+    const task = Promise.all([load('script', '__RUNTIME__'), load('script', url)])
+      .then(([shared, create]) => {
+        const tools = create(shared);
+        mountTool = shared.mountTool;
+        return tools;
+      })
+      .catch((error) => {
+        modules.delete(url);
+        throw error;
+      });
+    modules.set(url, task);
+    return task;
+  }
+  // Ignore incidental pointer travel and short tab stops. Never load vendor code speculatively.
+  let warmTimer;
+  function warm(event) {
+    if (event.type === 'pointerover' && event.pointerType !== 'mouse') return;
+    const link = event.target.closest('.tool-link');
+    if (!link || link.contains(event.relatedTarget) || current || navigator.connection?.saveData) return;
+    clearTimeout(warmTimer);
+    warmTimer = setTimeout(() => {
+      if (!current && (link.matches(':hover') || link === document.activeElement))
+        prepare(link.closest('[data-id]')).catch(() => {});
+    }, 150);
+  }
+  $('#homeView').addEventListener('pointerover', warm);
+  $('#homeView').addEventListener('focusin', warm);
   function freshBody() {
     const previous = $('#toolBody'),
       root = document.createElement('div');
@@ -145,9 +184,6 @@ const toast = (s) => {
     root.id = 'toolBody';
     previous.replaceWith(root);
     return root;
-  }
-  function render() {
-    window.renderSuriaTool(current, freshBody(), render);
   }
   function resolvedToolId() {
     const id = new URLSearchParams(location.search).get('tool');
@@ -175,20 +211,13 @@ const toast = (s) => {
     root.textContent = '正在加载工具…';
     root.setAttribute('aria-busy', 'true');
     try {
-      stylesheet ||= load('link', '__TOOLS_CSS__').catch((error) => {
-        stylesheet = null;
-        throw error;
-      });
-      runtime ||= load('script', '__RUNTIME__').catch((error) => {
-        runtime = null;
-        throw error;
-      });
-      await Promise.all([stylesheet, runtime]);
+      const [tools] = await Promise.all([prepare(card), load('link', '__TOOLS_CSS__')]);
       if (!root.isConnected) return;
       root.removeAttribute('aria-busy');
       $('#favoriteBtn').disabled = false;
       recordUsage(id);
-      window.renderSuriaTool(id, root, render);
+      const reset = () => mountTool(tools[id], freshBody(), reset);
+      mountTool(tools[id], root, reset);
     } catch (error) {
       if (!root.isConnected) return;
       root.removeAttribute('aria-busy');

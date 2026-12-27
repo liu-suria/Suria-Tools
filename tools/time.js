@@ -152,3 +152,5 @@ function countWorkdays(start, end) {
     if (![0, 6].includes(day.getDay())) count++;
   return count;
 }
+const dateCalcTool = (root) => dateWorkbench(root, false);
+const workdayTool = (root) => dateWorkbench(root, true);

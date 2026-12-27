@@ -320,8 +320,7 @@ const mountTool = (() => {
     q(root, '[data-retry]')?.addEventListener('click', reset);
   }
 
-  return async (id, root, reset) => {
-    const tool = tools.find((tool) => tool.id === id);
+  return async (tool, root, reset) => {
     root.className = 'ux-tool-root ux-loading';
     root.innerHTML = '<div class="ux-loading-card"><span></span><b>正在准备工具…</b></div>';
     try {
