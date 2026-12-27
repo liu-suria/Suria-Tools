@@ -1,5 +1,5 @@
 'use strict';
-document.currentScript.suria = ({MAX_FILE_BYTES,formatBytes,esc,copy,download,panel,textButtons,countLines,zipStore,xText,q,qa}) => {
+document.currentScript.suria = ({MAX_FILE_BYTES,formatBytes,esc,copy,download,panel,textButtons,countLines,zipStore,xText,q,qa,dateInput}) => {
 
 function yamlTool(el) {
   textButtons(

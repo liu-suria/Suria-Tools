@@ -1,5 +1,5 @@
 'use strict';
-document.currentScript.suria = ({MAX_FILE_BYTES,formatBytes,esc,copy,download,panel,textButtons,countLines,zipStore,xText,q,qa}) => {
+document.currentScript.suria = ({MAX_FILE_BYTES,formatBytes,esc,copy,download,panel,textButtons,countLines,zipStore,xText,q,qa,dateInput}) => {
 
 function cronTool(el) {
   el.innerHTML = `<div class="panel"><label>常用频率</label><select id="freq"><option value="* * * * *">每分钟</option><option value="0 * * * *">每小时</option><option value="0 0 * * *">每天 00:00</option><option value="0 9 * * 1-5">工作日 09:00</option><option value="0 0 * * 0">每周日 00:00</option><option value="0 0 1 * *">每月 1 日</option></select><div id="output" class="output"></div></div>`;
@@ -10,12 +10,12 @@ function cronTool(el) {
 function ageTool(el) {
   el.innerHTML = `<div class="panel"><label>出生日期</label><input id="birth" type="date"><div class="actions"><button id="go" class="primary">计算</button></div><div id="output" class="output"></div></div>`;
   el.querySelector('#go').onclick = () => {
-    const b = new Date(el.querySelector('#birth').value),
+    const b = parseLocalDate(el.querySelector('#birth').value),
       n = new Date();
-    if (isNaN(b)) return;
+    if (!b || isNaN(b)) return;
     let age = n.getFullYear() - b.getFullYear();
     if (n < new Date(n.getFullYear(), b.getMonth(), b.getDate())) age--;
-    el.querySelector('#output').textContent = `年龄：${age} 岁\n已生活约：${Math.floor((n - b) / 86400000)} 天`;
+    el.querySelector('#output').textContent = `年龄：${age} 岁\n已生活约：${calendarDays(b, n)} 天`;
   };
 }
 function countdownTool(el) {
@@ -38,11 +38,11 @@ function extraDateAdd(el) {
       n = Number(el.querySelector('#n').value);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isInteger(n))
       return (el.querySelector('#output').textContent = '请输入有效日期和整数天数');
-    const d = new Date(`${value}T00:00:00`);
+    const d = parseLocalDate(value);
     d.setDate(d.getDate() + n);
     el.querySelector('#output').textContent = Number.isNaN(d.getTime())
       ? '日期无效'
-      : d.toISOString().slice(0, 10);
+      : dateInput(d);
   };
 }
 function extraTimezone(el) {
@@ -70,8 +70,8 @@ function extraTimezone(el) {
 function extraWeek(el) {
   el.innerHTML = `<div class="panel"><input id="d" type="date"><button id="go" class="primary">计算</button><div id="output" class="output"></div></div>`;
   el.querySelector('#go').onclick = () => {
-    const d = new Date(el.querySelector('#d').value);
-    d.setHours(0, 0, 0, 0);
+    const d = parseLocalDate(el.querySelector('#d').value);
+    if (!d) return (el.querySelector('#output').textContent = '请选择日期');
     d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7));
     const w =
       1 +
@@ -131,7 +131,7 @@ function dateWorkbench(root, workdayOnly = false) {
     const direction = end >= start ? 1 : -1,
       min = direction === 1 ? start : end,
       max = direction === 1 ? end : start,
-      total = Math.round((max - min) / 86400000),
+      total = calendarDays(min, max),
       inclusive = total + 1,
       workdays = countWorkdays(min, max),
       weekends = inclusive - workdays;
@@ -141,18 +141,22 @@ function dateWorkbench(root, workdayOnly = false) {
   };
 }
 
-function dateInput(date) {
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-}
 function parseLocalDate(value) {
   if (!value) return null;
-  const [year, month, day] = value.split('-').map(Number);
-  return new Date(year, month - 1, day);
+  return new Date(`${value}T00:00:00`);
+}
+function calendarDays(start, end) {
+  // Subtract calendar labels at UTC midnight so a DST transition still counts as one day.
+  return (Date.parse(dateInput(end)) - Date.parse(dateInput(start))) / 86400000;
 }
 function countWorkdays(start, end) {
-  let count = 0;
-  for (const day = new Date(start); day <= end; day.setDate(day.getDate() + 1))
-    if (![0, 6].includes(day.getDay())) count++;
+  if (start > end) [start, end] = [end, start];
+  const days = calendarDays(start, end) + 1;
+  let count = 5 * Math.floor(days / 7);
+  for (let i = 0; i < days % 7; i++) {
+    const weekday = (start.getDay() + i) % 7;
+    if (weekday !== 0 && weekday !== 6) count++;
+  }
   return count;
 }
 const dateCalcTool = (root) => dateWorkbench(root, false);

@@ -12,7 +12,7 @@ jobs:
         with:
           node-version: 24
       - run: node scripts/build.mjs --check
-      - run: node --test tests/contracts.test.mjs
+      - run: node --test tests/contracts.test.mjs tests/health.test.mjs
       - run: node --test tests/perf-contracts.test.mjs
       - run: npm install --no-save --no-package-lock --no-audit --no-fund acorn@8.15.0 eslint-scope@8.4.0 globals@16.3.0 acorn-walk@8.3.4 playwright-core@1.61.1
       - run: node tests/boundaries.mjs

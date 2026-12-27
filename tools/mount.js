@@ -257,7 +257,7 @@ const mountTool = (() => {
     addFileUtilities(root, tool);
 
     const today = new Date();
-    const dateValue = today.toISOString().slice(0, 10);
+    const dateValue = dateInput(today);
     const dateTimeValue = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
     qa(root, 'input[type="date"]').forEach((input) => {
       if (!input.value) input.value = dateValue;

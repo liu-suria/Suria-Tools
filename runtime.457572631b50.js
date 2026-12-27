@@ -1,5 +1,5 @@
 'use strict';
-document.currentScript.suria = ({MAX_FILE_BYTES,formatBytes,esc,copy,download,panel,textButtons,countLines,zipStore,xText,q,qa}) => {
+document.currentScript.suria = ({MAX_FILE_BYTES,formatBytes,esc,copy,download,panel,textButtons,countLines,zipStore,xText,q,qa,dateInput}) => {
 
 function uaTool(el) {
   el.innerHTML = `<div class="panel"><div class="output">${esc(navigator.userAgent)}</div><div class="actions"><button class="secondary" id="cp">复制</button></div></div>`;

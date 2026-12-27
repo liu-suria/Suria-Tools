@@ -1,5 +1,5 @@
 'use strict';
-document.currentScript.suria = ({MAX_FILE_BYTES,formatBytes,esc,copy,download,panel,textButtons,countLines,zipStore,xText,q,qa}) => {
+document.currentScript.suria = ({MAX_FILE_BYTES,formatBytes,esc,copy,download,panel,textButtons,countLines,zipStore,xText,q,qa,dateInput}) => {
 
 function gradientTool(el) {
   el.innerHTML = `<div class="panel"><label>颜色 1</label><input id="a" type="color" value="#ff6f91"><label>颜色 2</label><input id="b" type="color" value="#7568ff"><label>角度</label><input id="deg" type="range" min="0" max="360" value="135"><div id="preview" style="height:150px;border-radius:16px;margin-top:14px"></div><div id="output" class="output"></div></div>`;

@@ -135,6 +135,10 @@ function xText(fn, labels = ['处理'], errorPrefix = '') {
 const q = (root, selector) => root.querySelector(selector);
 const qa = (root, selector) => [...root.querySelectorAll(selector)];
 
+function dateInput(date) {
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
 const mountTool = (() => {
   'use strict';
 
@@ -394,7 +398,7 @@ const mountTool = (() => {
     addFileUtilities(root, tool);
 
     const today = new Date();
-    const dateValue = today.toISOString().slice(0, 10);
+    const dateValue = dateInput(today);
     const dateTimeValue = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
     qa(root, 'input[type="date"]').forEach((input) => {
       if (!input.value) input.value = dateValue;
@@ -472,5 +476,5 @@ const mountTool = (() => {
   };
 })();
 
-return {mountTool,MAX_FILE_BYTES,formatBytes,esc,copy,download,panel,textButtons,countLines,zipStore,xText,q,qa};
+return {mountTool,MAX_FILE_BYTES,formatBytes,esc,copy,download,panel,textButtons,countLines,zipStore,xText,q,qa,dateInput};
 })();

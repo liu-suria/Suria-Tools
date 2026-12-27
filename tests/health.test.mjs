@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import vm from 'node:vm';
+
+const read = file => readFileSync(file, 'utf8');
+const dates = read('tools/shared.js') + '\n' + read('tools/time.js');
+
+for (const zone of ['Asia/Shanghai', 'America/Los_Angeles']) {
+  test('calendar arithmetic and birthdays in ' + zone, t => {
+    const previous = process.env.TZ;
+    t.after(() => {
+      if (previous === undefined) delete process.env.TZ;
+      else process.env.TZ = previous;
+    });
+    process.env.TZ = zone;
+    class Today extends Date {
+      constructor(...args) { super(...(args.length ? args : [2026, 0, 1, 0, 30])); }
+    }
+    const nodes = {};
+    const root = { querySelector: key => nodes[key] ??= {} };
+    const run = code => vm.runInNewContext(dates + '\n' + code, { Date: Today, root });
+    run('extraDateAdd(root)');
+    root.querySelector('#d').value = '2026-01-01';
+    root.querySelector('#n').value = '0';
+    nodes['#go'].onclick();
+    assert.equal(nodes['#output'].textContent, '2026-01-01');
+    run('ageTool(root)');
+    root.querySelector('#birth').value = '2000-01-02';
+    nodes['#go'].onclick();
+    assert.match(nodes['#output'].textContent, /年龄：25 岁/);
+    const count = run('countWorkdays');
+    for (let length = 1; length <= 60; length++) {
+      const start = new Date(2026, 2, 1), end = new Date(2026, 2, length);
+      let expected = 0;
+      for (let i = 1; i <= length; i++)
+        if (![0, 6].includes(new Date(2026, 2, i).getDay())) expected++;
+      assert.equal(count(start, end), expected);
+      assert.equal(count(end, start), expected);
+    }
+  });
+}

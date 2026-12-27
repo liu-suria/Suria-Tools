@@ -12,7 +12,7 @@
 
 ```sh
 node scripts/build.mjs --check
-node --test tests/contracts.test.mjs tests/perf-contracts.test.mjs
+node --test tests/contracts.test.mjs tests/perf-contracts.test.mjs tests/health.test.mjs
 npm install --no-save --no-package-lock --no-audit --no-fund acorn@8.15.0 eslint-scope@8.4.0 globals@16.3.0 acorn-walk@8.3.4 playwright-core@1.61.1
 node tests/boundaries.mjs
 node --test tests/guards.test.mjs

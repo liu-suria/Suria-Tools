@@ -132,3 +132,7 @@ function xText(fn, labels = ['处理'], errorPrefix = '') {
 }
 const q = (root, selector) => root.querySelector(selector);
 const qa = (root, selector) => [...root.querySelectorAll(selector)];
+
+function dateInput(date) {
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
