@@ -407,7 +407,11 @@ function regexWorkbench(root) {
       let f = [...new Set(flags.value.replace(/[^dgimsuvy]/g, ''))].join('');
       if (!f.includes('g')) f += 'g';
       const regex = new RegExp(pattern.value, f);
-      const matches = [...input.value.matchAll(regex)].slice(0, 500);
+      const matches = [];
+      for (const match of input.value.matchAll(regex)) {
+        matches.push(match);
+        if (matches.length === 500) break;
+      }
       meta.textContent = `${matches.length} 个匹配`;
       output.innerHTML = matches.length
         ? matches

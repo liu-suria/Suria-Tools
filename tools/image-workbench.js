@@ -113,7 +113,7 @@ async function encodeJpegTarget(canvas, target, onProgress) {
     tolerance: withinTarget(item.size, target),
   };
 }
-async function encodePngTarget(canvas, target, onProgress) {
+async function encodePngTarget(canvas, target, onProgress, checkCurrent) {
   const cache = new Map();
   const ensureBlob = (result) => {
     const blob = result?.blob ?? result;
@@ -125,8 +125,9 @@ async function encodePngTarget(canvas, target, onProgress) {
     levels = Math.max(2, Math.min(256, Math.round(levels)));
     if (cache.has(levels)) return cache.get(levels);
     const qc = quantizedCanvas(canvas, levels),
-      raw = await toBlob(qc, 'image/png'),
-      optimized = await oxipng(raw, 3),
+      raw = await toBlob(qc, 'image/png');
+    checkCurrent();
+    const optimized = await oxipng(raw, 3),
       b = optimized.size < raw.size ? optimized : raw;
     cache.set(levels, b);
     onProgress?.(`正在试算 PNG ${levels} 级颜色精度 · ${formatBytes(b.size)}`);
@@ -383,14 +384,19 @@ function imageWorkbench(root) {
     q('#rm').innerHTML = '';
     q('#go').disabled = true;
     q('#dl').classList.add('hidden');
+    // An in-flight encoder cannot be interrupted. Stop before starting the next expensive step.
+    const checkCurrent = () => {
+      if (current !== run) throw new DOMException('参数已修改', 'AbortError');
+    };
     const progress = (message) => {
-      if (current === run) q('#out').textContent = message;
+      checkCurrent();
+      q('#out').textContent = message;
     };
     try {
       const result = compress
         ? type === 'image/jpeg'
           ? await encodeJpegTarget(c, target, progress)
-          : await encodePngTarget(c, target, progress)
+          : await encodePngTarget(c, target, progress, checkCurrent)
         : {
             blob: await encodeOriginalQuality(c, type),
             label: type === 'image/jpeg' ? 'MozJPEG 98%' : 'PNG 原始质量',

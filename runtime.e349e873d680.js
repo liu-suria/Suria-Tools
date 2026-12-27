@@ -33,7 +33,19 @@ function textButtons(el, ...actions) {
     '处理失败：',
   )(el);
 }
+function countLines(text) {
+  let count = text ? 1 : 0;
+  for (let i = text.indexOf('\n'); i !== -1; i = text.indexOf('\n', i + 1)) count++;
+  return count;
+}
+
+// ZIP stores the reflected CRC-32 of each uncompressed entry.
+let crcTable;
 function zipStore(files) {
+  crcTable ??= Uint32Array.from({ length: 256 }, (_, c) => {
+    for (let bit = 0; bit < 8; bit++) c = (c >>> 1) ^ (c & 1 ? 0xedb88320 : 0);
+    return c;
+  });
   const chunks = [],
     central = [];
   let offset = 0;
@@ -42,10 +54,7 @@ function zipStore(files) {
     enc = new TextEncoder();
   const crc32 = (data) => {
     let c = -1;
-    for (const value of data) {
-      c ^= value;
-      for (let i = 0; i < 8; i++) c = (c >>> 1) ^ (c & 1 ? 0xedb88320 : 0);
-    }
+    for (let i = 0; i < data.length; i++) c = (c >>> 8) ^ crcTable[(c ^ data[i]) & 255];
     return (c ^ -1) >>> 0;
   };
   for (const file of files) {
@@ -849,7 +858,11 @@ function regexWorkbench(root) {
       let f = [...new Set(flags.value.replace(/[^dgimsuvy]/g, ''))].join('');
       if (!f.includes('g')) f += 'g';
       const regex = new RegExp(pattern.value, f);
-      const matches = [...input.value.matchAll(regex)].slice(0, 500);
+      const matches = [];
+      for (const match of input.value.matchAll(regex)) {
+        matches.push(match);
+        if (matches.length === 500) break;
+      }
       meta.textContent = `${matches.length} 个匹配`;
       output.innerHTML = matches.length
         ? matches
@@ -2639,7 +2652,7 @@ async function encodeJpegTarget(canvas, target, onProgress) {
     tolerance: withinTarget(item.size, target),
   };
 }
-async function encodePngTarget(canvas, target, onProgress) {
+async function encodePngTarget(canvas, target, onProgress, checkCurrent) {
   const cache = new Map();
   const ensureBlob = (result) => {
     const blob = result?.blob ?? result;
@@ -2651,8 +2664,9 @@ async function encodePngTarget(canvas, target, onProgress) {
     levels = Math.max(2, Math.min(256, Math.round(levels)));
     if (cache.has(levels)) return cache.get(levels);
     const qc = quantizedCanvas(canvas, levels),
-      raw = await toBlob(qc, 'image/png'),
-      optimized = await oxipng(raw, 3),
+      raw = await toBlob(qc, 'image/png');
+    checkCurrent();
+    const optimized = await oxipng(raw, 3),
       b = optimized.size < raw.size ? optimized : raw;
     cache.set(levels, b);
     onProgress?.(`正在试算 PNG ${levels} 级颜色精度 · ${formatBytes(b.size)}`);
@@ -2909,14 +2923,19 @@ function imageWorkbench(root) {
     q('#rm').innerHTML = '';
     q('#go').disabled = true;
     q('#dl').classList.add('hidden');
+    // An in-flight encoder cannot be interrupted. Stop before starting the next expensive step.
+    const checkCurrent = () => {
+      if (current !== run) throw new DOMException('参数已修改', 'AbortError');
+    };
     const progress = (message) => {
-      if (current === run) q('#out').textContent = message;
+      checkCurrent();
+      q('#out').textContent = message;
     };
     try {
       const result = compress
         ? type === 'image/jpeg'
           ? await encodeJpegTarget(c, target, progress)
-          : await encodePngTarget(c, target, progress)
+          : await encodePngTarget(c, target, progress, checkCurrent)
         : {
             blob: await encodeOriginalQuality(c, type),
             label: type === 'image/jpeg' ? 'MozJPEG 98%' : 'PNG 原始质量',
@@ -3364,7 +3383,11 @@ function markdownPreview(source) {
 function base64Tool(el) {
   textButtons(
     el,
-    ['编码', (s) => btoa(unescape(encodeURIComponent(s)))],
+    ['编码', (s) => {
+      // TextEncoder replaces lone surrogates. Keep the original error for malformed input.
+      if (Uint8Array.prototype.toBase64 && s.isWellFormed?.()) return new TextEncoder().encode(s).toBase64();
+      return btoa(unescape(encodeURIComponent(s)));
+    }],
     ['解码', (s) => decodeURIComponent(escape(atob(s.trim())))],
   );
 }
@@ -3403,8 +3426,15 @@ function textStatsTool(el) {
   el.innerHTML = `<div class="panel"><textarea id="input"></textarea><div id="output" class="output"></div></div>`;
   const r = () => {
     const s = el.querySelector('#input').value;
+    const words = /[A-Za-z]+(?:'[A-Za-z]+)?/g;
+    let wordCount = 0, spaces = 0;
+    while (words.test(s)) wordCount++;
+    for (let i = 0; i < s.length; i++) {
+      const code = s.charCodeAt(i);
+      if (code === 32 || (code >= 9 && code <= 13) || (code >= 160 && /\s/.test(s[i]))) spaces++;
+    }
     el.querySelector('#output').textContent =
-      `字符：${s.length}\n非空格字符：${s.replace(/\s/g, '').length}\n行数：${s ? s.split(/\n/).length : 0}\n英文单词：${(s.match(/[A-Za-z]+(?:'[A-Za-z]+)?/g) || []).length}`;
+      `字符：${s.length}\n非空格字符：${s.length - spaces}\n行数：${countLines(s)}\n英文单词：${wordCount}`;
   };
   el.querySelector('#input').oninput = r;
   r();
@@ -3487,9 +3517,13 @@ function extraPrompt(el) {
 function extraToken(el) {
   el.innerHTML = panel('文本', '估算结果');
   el.querySelector('#input').oninput = () => {
-    const s = el.querySelector('#input').value,
-      z = (s.match(/[\u4e00-\u9fff]/g) || []).length,
-      e = (s.match(/[A-Za-z0-9]+/g) || []).join('').length;
+    const s = el.querySelector('#input').value;
+    let z = 0, e = 0;
+    for (let i = 0; i < s.length; i++) {
+      const code = s.charCodeAt(i);
+      if (code >= 0x4e00 && code <= 0x9fff) z++;
+      else if ((code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122)) e++;
+    }
     el.querySelector('#output').textContent =
       `字符数：${s.length}\n粗略 Token：${Math.ceil(z * 1.1 + e / 4 + (s.length - z - e) / 3)}`;
   };
@@ -4245,7 +4279,7 @@ const mountTool = (() => {
       meta.className = 'ux-input-meta';
       const update = () => {
         const value = textarea.value || '';
-        meta.textContent = `${value.length} 字符 · ${value ? value.split(/\r?\n/).length : 0} 行`;
+        meta.textContent = `${value.length} 字符 · ${countLines(value)} 行`;
       };
       textarea.insertAdjacentElement('afterend', meta);
       textarea.addEventListener('input', update);

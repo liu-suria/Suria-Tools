@@ -182,7 +182,7 @@ const mountTool = (() => {
       meta.className = 'ux-input-meta';
       const update = () => {
         const value = textarea.value || '';
-        meta.textContent = `${value.length} 字符 · ${value ? value.split(/\r?\n/).length : 0} 行`;
+        meta.textContent = `${value.length} 字符 · ${countLines(value)} 行`;
       };
       textarea.insertAdjacentElement('afterend', meta);
       textarea.addEventListener('input', update);

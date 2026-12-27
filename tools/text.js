@@ -29,7 +29,11 @@ function markdownPreview(source) {
 function base64Tool(el) {
   textButtons(
     el,
-    ['编码', (s) => btoa(unescape(encodeURIComponent(s)))],
+    ['编码', (s) => {
+      // TextEncoder replaces lone surrogates. Keep the original error for malformed input.
+      if (Uint8Array.prototype.toBase64 && s.isWellFormed?.()) return new TextEncoder().encode(s).toBase64();
+      return btoa(unescape(encodeURIComponent(s)));
+    }],
     ['解码', (s) => decodeURIComponent(escape(atob(s.trim())))],
   );
 }
@@ -68,8 +72,15 @@ function textStatsTool(el) {
   el.innerHTML = `<div class="panel"><textarea id="input"></textarea><div id="output" class="output"></div></div>`;
   const r = () => {
     const s = el.querySelector('#input').value;
+    const words = /[A-Za-z]+(?:'[A-Za-z]+)?/g;
+    let wordCount = 0, spaces = 0;
+    while (words.test(s)) wordCount++;
+    for (let i = 0; i < s.length; i++) {
+      const code = s.charCodeAt(i);
+      if (code === 32 || (code >= 9 && code <= 13) || (code >= 160 && /\s/.test(s[i]))) spaces++;
+    }
     el.querySelector('#output').textContent =
-      `字符：${s.length}\n非空格字符：${s.replace(/\s/g, '').length}\n行数：${s ? s.split(/\n/).length : 0}\n英文单词：${(s.match(/[A-Za-z]+(?:'[A-Za-z]+)?/g) || []).length}`;
+      `字符：${s.length}\n非空格字符：${s.length - spaces}\n行数：${countLines(s)}\n英文单词：${wordCount}`;
   };
   el.querySelector('#input').oninput = r;
   r();
@@ -152,9 +163,13 @@ function extraPrompt(el) {
 function extraToken(el) {
   el.innerHTML = panel('文本', '估算结果');
   el.querySelector('#input').oninput = () => {
-    const s = el.querySelector('#input').value,
-      z = (s.match(/[\u4e00-\u9fff]/g) || []).length,
-      e = (s.match(/[A-Za-z0-9]+/g) || []).join('').length;
+    const s = el.querySelector('#input').value;
+    let z = 0, e = 0;
+    for (let i = 0; i < s.length; i++) {
+      const code = s.charCodeAt(i);
+      if (code >= 0x4e00 && code <= 0x9fff) z++;
+      else if ((code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122)) e++;
+    }
     el.querySelector('#output').textContent =
       `字符数：${s.length}\n粗略 Token：${Math.ceil(z * 1.1 + e / 4 + (s.length - z - e) / 3)}`;
   };

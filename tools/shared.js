@@ -30,7 +30,19 @@ function textButtons(el, ...actions) {
     '处理失败：',
   )(el);
 }
+function countLines(text) {
+  let count = text ? 1 : 0;
+  for (let i = text.indexOf('\n'); i !== -1; i = text.indexOf('\n', i + 1)) count++;
+  return count;
+}
+
+// ZIP stores the reflected CRC-32 of each uncompressed entry.
+let crcTable;
 function zipStore(files) {
+  crcTable ??= Uint32Array.from({ length: 256 }, (_, c) => {
+    for (let bit = 0; bit < 8; bit++) c = (c >>> 1) ^ (c & 1 ? 0xedb88320 : 0);
+    return c;
+  });
   const chunks = [],
     central = [];
   let offset = 0;
@@ -39,10 +51,7 @@ function zipStore(files) {
     enc = new TextEncoder();
   const crc32 = (data) => {
     let c = -1;
-    for (const value of data) {
-      c ^= value;
-      for (let i = 0; i < 8; i++) c = (c >>> 1) ^ (c & 1 ? 0xedb88320 : 0);
-    }
+    for (let i = 0; i < data.length; i++) c = (c >>> 8) ^ crcTable[(c ^ data[i]) & 255];
     return (c ^ -1) >>> 0;
   };
   for (const file of files) {
