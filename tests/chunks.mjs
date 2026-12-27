@@ -1,3 +1,4 @@
+import { verifyHealth } from './health-browser.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { verifyStitchRaces } from './stitch-races.mjs';
@@ -78,7 +79,9 @@ try {
   await page.click('#backBtn');
   await card('json').evaluate(link => link.click());
   await page.waitForSelector('#formatJson');
+  const resumed = page.waitForResponse(base + text);
   await pending.fallback();
+  await resumed;
   await page.waitForLoadState('networkidle');
   assert.deepEqual(assets().sort(), [shared, css, developer, text].sort());
   assert.equal(await page.locator('#toolBody .ux-tool-toolbar').count(), 1);
@@ -147,6 +150,7 @@ try {
     assert.ok(!requests.some(path => path.startsWith('vendor/oxipng/')));
   });
 
+  await verifyHealth(page, base);
   await page.goto(pathToFileURL('index.html').href + '?tool=json');
   await page.waitForSelector('#formatJson');
   await page.fill('#input', '{"原样":true}');

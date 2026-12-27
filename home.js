@@ -210,12 +210,21 @@ const toast = (s) => {
     const id = new URLSearchParams(location.search).get('tool');
     return cards.has(id) ? id : null;
   }
+  const mobile = matchMedia('(max-width: 840px)');
+  const sidebar = $('#sidebar'), menuButton = $('#menuBtn');
+  function setSidebar(open) {
+    sidebar.classList.toggle('open', mobile.matches && open);
+    sidebar.inert = mobile.matches && !open;
+    menuButton.setAttribute('aria-expanded', String(!sidebar.inert));
+    menuButton.setAttribute('aria-label', open ? '关闭分类导航' : '打开分类导航');
+  }
+  mobile.addEventListener('change', () => setSidebar(false));
   async function route() {
     const id = resolvedToolId();
     const card = cards.get(id);
     current = id;
     showMenu(false);
-    $('#sidebar').classList.remove('open');
+    setSidebar(false);
     $('#homeView').classList.toggle('hidden', !!card);
     $('#toolView').classList.toggle('hidden', !card);
     const root = freshBody();
@@ -306,7 +315,7 @@ const toast = (s) => {
     search();
     input.focus();
   };
-  $('#menuBtn').onclick = () => $('#sidebar').classList.toggle('open');
+  menuButton.onclick = () => setSidebar(sidebar.inert);
   $('#themeBtn').onclick = () => {
     set('theme', document.body.classList.contains('dark') ? 'light' : 'dark');
     theme();
@@ -375,7 +384,10 @@ const toast = (s) => {
       input.focus();
     }
     if (event.key === 'Escape') {
-      $('#sidebar').classList.remove('open');
+      if (mobile.matches && !sidebar.inert) {
+        setSidebar(false);
+        menuButton.focus();
+      }
       showMenu(false);
     }
   });
