@@ -84,7 +84,7 @@ for (const { id, render, name, cat, icon, sample, dependency } of tools) {
 }
 const scripts = {};
 for (const [file, definitions] of chunks) {
-  const images = file.startsWith('tools/image-') || file === 'tools/qr.js';
+  const images = ['tools/image-workbench.js', 'tools/image-editors.js', 'tools/image-stitch.js', 'tools/qr.js'].includes(file);
   const code = `'use strict';
 document.currentScript.suria = ({${helpers}}) => {
 ${images ? read('tools/image-io.js') : ''}

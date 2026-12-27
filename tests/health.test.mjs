@@ -4,6 +4,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 
 const read = file => readFileSync(file, 'utf8');
+const { scripts } = JSON.parse(read('runtime-assets.json'));
 const dates = read('tools/shared.js') + '\n' + read('tools/time.js');
 
 for (const zone of ['Asia/Shanghai', 'America/Los_Angeles']) {
@@ -40,3 +41,6 @@ for (const zone of ['Asia/Shanghai', 'America/Los_Angeles']) {
     }
   });
 }
+test('Base64 ships without canvas codecs', () => {
+  assert.ok(!read(scripts['tools/image-base64.js']).includes('mozjpegAt'));
+});
