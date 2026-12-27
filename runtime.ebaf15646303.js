@@ -1,5 +1,5 @@
 'use strict';
-document.currentScript.suria = ({MAX_FILE_BYTES,formatBytes,esc,copy,download,panel,textButtons,countLines,zipStore,xText,q,qa,dateInput}) => {
+document.currentScript.suria = ({MAX_FILE_BYTES,formatBytes,esc,copy,download,panel,textButtons,countLines,zipStore,xText,q,qa,dateInput,setResult}) => {
 
 const MIME_EXTENSIONS = {
   'image/png': 'png',
@@ -125,7 +125,7 @@ function imageBase64(root) {
           </div>
         </section>
       </div>
-      <pre id="imageBase64CopySource" class="output" hidden></pre>`;
+`;
 
   const fileInput = root.querySelector('#imageBase64File');
   const mode = root.querySelector('#imageBase64Mode');
@@ -137,21 +137,37 @@ function imageBase64(root) {
   const decodedPreview = root.querySelector('#base64ImagePreview');
   const downloadDecoded = root.querySelector('#downloadDecodedImage');
   const copyNormalized = root.querySelector('#copyNormalizedBase64');
-  const copySource = root.querySelector('#imageBase64CopySource');
+  let encodeRun = 0, decodeRun = 0;
+  let owner;
+  const publish = (direction, value) => {
+    if (!value && owner !== direction) return;
+    owner = direction;
+    setResult(root, value);
+  };
 
   let encoded = { dataUrl: '', raw: '', name: 'image' };
   let decoded = { blob: null, mime: '', dataUrl: '', name: 'decoded-image.png' };
 
   const syncEncodedOutput = () => {
     encodeOutput.value = mode.value === 'raw' ? encoded.raw : encoded.dataUrl;
-    copySource.textContent = encodeOutput.value;
+    publish('encode', encodeOutput.value);
   };
 
   const clearSourcePreview = () => {
     sourcePreview.className = 'image-base64-preview empty';
     sourcePreview.textContent = '尚未选择图片';
   };
+  const clearEncoded = () => {
+    encodeRun++;
+    encoded = { dataUrl: '', raw: '', name: 'image' };
+    syncEncodedOutput();
+    clearSourcePreview();
+    setText(encodeMeta, '等待选择图片');
+  };
   const clearDecodedPreview = () => {
+    decodeRun++;
+    publish('decode', '');
+    setText(decodeMeta, '等待输入 Base64');
     decoded = { blob: null, mime: '', dataUrl: '', name: 'decoded-image.png' };
     decodedPreview.className = 'image-base64-preview empty';
     decodedPreview.textContent = '图片预览会显示在这里';
@@ -160,6 +176,8 @@ function imageBase64(root) {
   };
 
   const encodeFile = async (file) => {
+    clearEncoded();
+    const current = encodeRun;
     if (!file) return;
     if (!file.type.startsWith('image/')) {
       setText(encodeMeta, '请选择图片文件', 'error');
@@ -173,8 +191,10 @@ function imageBase64(root) {
     try {
       setText(encodeMeta, '正在读取图片…', 'loading');
       const dataUrl = await fileToDataUrl(file);
+      if (!root.isConnected || current !== encodeRun) return;
       const raw = dataUrl.slice(dataUrl.indexOf(',') + 1);
       const image = await loadImage(dataUrl);
+      if (!root.isConnected || current !== encodeRun) return;
       encoded = { dataUrl, raw, name: (file.name || 'image').replace(/\.[^.]+$/, '') };
       syncEncodedOutput();
       sourcePreview.className = 'image-base64-preview';
@@ -191,6 +211,7 @@ function imageBase64(root) {
         'success',
       );
     } catch (error) {
+      if (!root.isConnected || current !== encodeRun) return;
       console.error(error);
       setText(encodeMeta, error.message || '转换失败', 'error');
     }
@@ -198,10 +219,12 @@ function imageBase64(root) {
 
   const decodeValue = async () => {
     clearDecodedPreview();
+    const current = decodeRun;
     try {
       setText(decodeMeta, '正在解码并识别格式…', 'loading');
       const result = decodeBase64(decodeInput.value);
       const image = await loadImage(result.dataUrl);
+      if (!root.isConnected || current !== decodeRun) return;
       const extension = MIME_EXTENSIONS[result.mime] || 'png';
       decoded = { ...result, name: `decoded-image.${extension}` };
       decodedPreview.className = 'image-base64-preview';
@@ -213,14 +236,16 @@ function imageBase64(root) {
       decodedPreview.append(previewImage, info);
       downloadDecoded.disabled = false;
       copyNormalized.disabled = false;
-      copySource.textContent = result.dataUrl;
+      publish('decode', result.dataUrl);
       setText(decodeMeta, `识别成功 · ${result.mime} · ${formatBytes(result.blob.size)}`, 'success');
     } catch (error) {
+      if (!root.isConnected || current !== decodeRun) return;
       console.error(error);
       setText(decodeMeta, error.message || '解码失败', 'error');
     }
   };
 
+  fileInput.addEventListener('file-rejected', clearEncoded);
   fileInput.addEventListener('change', () => encodeFile(fileInput.files?.[0]));
   mode.addEventListener('change', () => {
     syncEncodedOutput();
@@ -242,37 +267,31 @@ function imageBase64(root) {
   };
   root.querySelector('#clearImageBase64').onclick = () => {
     fileInput.value = '';
-    encoded = { dataUrl: '', raw: '', name: 'image' };
-    encodeOutput.value = '';
-    copySource.textContent = '';
-    clearSourcePreview();
-    setText(encodeMeta, '等待选择图片');
+    clearEncoded();
   };
 
+  decodeInput.addEventListener('input', clearDecodedPreview);
   root.querySelector('#decodeBase64Image').onclick = decodeValue;
   root.querySelector('#pasteBase64Image').onclick = async () => {
+    clearDecodedPreview();
+    const current = decodeRun;
     try {
-      decodeInput.value = await navigator.clipboard.readText();
+      const value = await navigator.clipboard.readText();
+      if (!root.isConnected || current !== decodeRun) return;
+      decodeInput.value = value;
       decodeInput.dispatchEvent(new Event('input', { bubbles: true }));
       await decodeValue();
     } catch {
+      if (!root.isConnected || current !== decodeRun) return;
       toast('无法读取剪贴板，请手动粘贴');
     }
   };
   root.querySelector('#clearBase64Image').onclick = () => {
     decodeInput.value = '';
     clearDecodedPreview();
-    setText(decodeMeta, '等待输入 Base64');
-    copySource.textContent = '';
   };
   downloadDecoded.onclick = () => decoded.blob && download(decoded.name, decoded.blob);
   copyNormalized.onclick = () => decoded.dataUrl && copy(decoded.dataUrl);
-
-  decodeInput.addEventListener('paste', () =>
-    setTimeout(() => {
-      if (decodeInput.value.trim()) setText(decodeMeta, '内容已粘贴，点击“转换并预览”', 'info');
-    }, 0),
-  );
 }
 
 return {

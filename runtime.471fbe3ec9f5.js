@@ -1,5 +1,5 @@
 'use strict';
-document.currentScript.suria = ({MAX_FILE_BYTES,formatBytes,esc,copy,download,panel,textButtons,countLines,zipStore,xText,q,qa,dateInput}) => {
+document.currentScript.suria = ({MAX_FILE_BYTES,formatBytes,esc,copy,download,panel,textButtons,countLines,zipStore,xText,q,qa,dateInput,setResult}) => {
 const safe = (n) => (n || 'image').replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|]+/g, '-');
 const extOf = (f) => {
   const e = (f?.name?.match(/\.([^.]+)$/) || [])[1]?.toLowerCase();
@@ -228,6 +228,14 @@ function qrTool(container) {
   let generating = false;
   let rerun = false;
   let timer = 0;
+  let revision = 0, iconRun = 0, loadingIcon = false;
+  const invalidate = () => {
+    revision++;
+    clearTimeout(timer);
+    rerun = false;
+    get('qrDownload').disabled = true;
+    setResult(root, null);
+  };
   root.addEventListener('dispose', () => clearTimeout(timer), { once: true });
 
   const setMessage = (text, type = '') => {
@@ -275,6 +283,9 @@ function qrTool(container) {
   };
 
   const generate = async () => {
+    invalidate();
+    if (loadingIcon) return;
+    const current = revision;
     if (generating) {
       rerun = true;
       return;
@@ -307,6 +318,7 @@ function qrTool(container) {
         );
       });
 
+      if (!root.isConnected || current !== revision) return;
       const caption = get('qrCaption').value.trim();
       const fontSize = clamp(Number(get('qrFontSize').value) || 26, 16, 48);
       finalCtx.font = `600 ${fontSize}px -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif`;
@@ -333,8 +345,10 @@ function qrTool(container) {
       get('qrMeta').textContent =
         `${finalCanvas.width} × ${finalCanvas.height} PNG${iconImage ? ' · 含 Logo' : ''}${lines.length ? ' · 含文字' : ''}`;
       get('qrDownload').disabled = false;
+      setResult(root, finalCanvas);
       setMessage(iconImage ? '生成完成，已启用最高容错保护 Logo' : '生成完成', 'success');
     } catch (error) {
+      if (!root.isConnected || current !== revision) return;
       console.error(error);
       get('qrDownload').disabled = true;
       setMessage(`生成失败：${error.message || '请检查内容'}`, 'error');
@@ -349,11 +363,22 @@ function qrTool(container) {
   };
 
   const scheduleGenerate = () => {
-    clearTimeout(timer);
+    invalidate();
     timer = setTimeout(generate, 180);
   };
 
+  const resetIcon = () => {
+    invalidate();
+    iconRun++;
+    loadingIcon = false;
+    iconImage = null;
+    iconName = '';
+    renderIconPreview();
+  };
+  get('qrIcon').addEventListener('file-rejected', resetIcon);
   get('qrIcon').addEventListener('change', async (event) => {
+    resetIcon();
+    const current = iconRun;
     const file = event.target.files?.[0];
     if (!file) return;
     if (file.size > 8 * 1024 * 1024) {
@@ -362,21 +387,25 @@ function qrTool(container) {
       return;
     }
     try {
-      iconImage = await loadImageFile(file, '图标读取失败');
+      loadingIcon = true;
+      const image = await loadImageFile(file, '图标读取失败');
+      if (!root.isConnected || current !== iconRun) return;
+      loadingIcon = false;
+      iconImage = image;
       iconName = file.name;
       renderIconPreview();
       get('qrLevel').value = 'H';
       generate();
     } catch (error) {
+      if (!root.isConnected || current !== iconRun) return;
+      loadingIcon = false;
       setMessage(error.message, 'error');
     }
   });
 
   get('qrClearIcon').onclick = () => {
-    iconImage = null;
-    iconName = '';
+    resetIcon();
     get('qrIcon').value = '';
-    renderIconPreview();
     generate();
   };
 
@@ -402,11 +431,16 @@ function qrTool(container) {
 
 function qrReadTool(el) {
   el.innerHTML = `<div class="drop"><input type="file" id="file" accept="image/*"><p>选择包含二维码的图片</p></div><div class="panel" style="margin-top:16px"><div id="output" class="output">等待上传</div></div>`;
-  el.querySelector('#file').onchange = async (e) => {
+  setResult(el, null);
+  const input = el.querySelector('#file');
+  input.addEventListener('file-rejected', () => setResult(el, null));
+  input.onchange = async (e) => {
+    setResult(el, null);
     const file = e.target.files[0];
     if (!file) return;
     try {
       const img = await loadImageFile(file);
+      if (!el.isConnected || file !== input.files[0]) return;
       const c = document.createElement('canvas'),
         x = c.getContext('2d');
       c.width = img.width;
@@ -414,9 +448,10 @@ function qrReadTool(el) {
       x.drawImage(img, 0, 0);
       const d = x.getImageData(0, 0, c.width, c.height),
         r = jsQR(d.data, c.width, c.height);
+      if (r) setResult(el, r.data);
       el.querySelector('#output').textContent = r ? r.data : '未识别到二维码';
     } catch (error) {
-      el.querySelector('#output').textContent = error.message;
+      if (el.isConnected && file === input.files[0]) el.querySelector('#output').textContent = error.message;
     }
   };
 }

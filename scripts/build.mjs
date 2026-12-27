@@ -64,7 +64,7 @@ function asset(prefix, body, ext) {
 }
 // Classic scripts keep file:// usable. Each script hands its export to its own
 // element, so concurrent loads need neither execution order nor a global registry.
-const helpers = 'MAX_FILE_BYTES,formatBytes,esc,copy,download,panel,textButtons,countLines,zipStore,xText,q,qa,dateInput';
+const helpers = 'MAX_FILE_BYTES,formatBytes,esc,copy,download,panel,textButtons,countLines,zipStore,xText,q,qa,dateInput,setResult';
 const runtime = asset('runtime', `'use strict';
 document.currentScript.suria = (() => {
 ${read('tools/shared.js')}

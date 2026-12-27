@@ -1,5 +1,5 @@
 'use strict';
-document.currentScript.suria = ({MAX_FILE_BYTES,formatBytes,esc,copy,download,panel,textButtons,countLines,zipStore,xText,q,qa,dateInput}) => {
+document.currentScript.suria = ({MAX_FILE_BYTES,formatBytes,esc,copy,download,panel,textButtons,countLines,zipStore,xText,q,qa,dateInput,setResult}) => {
 
 function cronTool(el) {
   el.innerHTML = `<div class="panel"><label>常用频率</label><select id="freq"><option value="* * * * *">每分钟</option><option value="0 * * * *">每小时</option><option value="0 0 * * *">每天 00:00</option><option value="0 9 * * 1-5">工作日 09:00</option><option value="0 0 * * 0">每周日 00:00</option><option value="0 0 1 * *">每月 1 日</option></select><div id="output" class="output"></div></div>`;

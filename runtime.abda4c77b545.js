@@ -139,6 +139,11 @@ function dateInput(date) {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 }
 
+function setResult(root, result) {
+  root.toolResult = result;
+  root.dispatchEvent(new Event('result-change'));
+}
+
 const mountTool = (() => {
   'use strict';
 
@@ -203,13 +208,25 @@ const mountTool = (() => {
   }
 
   function meaningfulOutput(root) {
-    const candidates = qa(root, '.output,pre,code,canvas,.preview,img').filter((node) => {
-      if (node.closest('.ux-tool-overview,.ux-tool-toolbar')) return false;
-      if (node instanceof HTMLCanvasElement) return node.width > 0 && node.height > 0;
-      if (node instanceof HTMLImageElement) return !!node.src;
-      return !!node.textContent?.trim();
-    });
-    return candidates[0] || null;
+    if ('toolResult' in root) return root.toolResult;
+    return qa(root, '.output,pre').find(node => node.textContent?.trim())?.textContent.trim();
+  }
+
+  async function clipboardPng(output) {
+    if (output instanceof Blob && output.type === 'image/png') return output;
+    let canvas = output;
+    if (output instanceof Blob) {
+      const image = await createImageBitmap(output);
+      try {
+        canvas = document.createElement('canvas');
+        canvas.width = image.width;
+        canvas.height = image.height;
+        canvas.getContext('2d').drawImage(image, 0, 0);
+      } finally {
+        image.close();
+      }
+    }
+    return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
   }
 
   async function copyResult(root) {
@@ -218,9 +235,9 @@ const mountTool = (() => {
       status(root, '还没有可复制的结果', 'warning');
       return;
     }
-    if (output instanceof HTMLCanvasElement) {
+    if (output instanceof HTMLCanvasElement || output instanceof Blob) {
       try {
-        const blob = await new Promise((resolve) => output.toBlob(resolve, 'image/png'));
+        const blob = await clipboardPng(output);
         if (!blob || !navigator.clipboard?.write) throw new Error();
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
         status(root, '图片已复制到剪贴板', 'success');
@@ -229,13 +246,8 @@ const mountTool = (() => {
       }
       return;
     }
-    const text = output.textContent?.trim() || '';
-    if (!text) {
-      status(root, '还没有可复制的文本', 'warning');
-      return;
-    }
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(output);
       status(root, '结果已复制', 'success');
     } catch {
       status(root, '复制失败，请手动选择结果', 'error');
@@ -244,7 +256,7 @@ const mountTool = (() => {
 
   function downloadTextResult(root, tool) {
     const output = meaningfulOutput(root);
-    const text = output?.textContent?.trim();
+    const text = typeof output === 'string' && output;
     if (!text) {
       status(root, '当前结果不是文本，或还没有生成结果', 'warning');
       return;
@@ -354,6 +366,7 @@ const mountTool = (() => {
           if (tooLarge) {
             event.stopImmediatePropagation();
             input.value = '';
+            input.dispatchEvent(new Event('file-rejected'));
             meta.textContent = '文件超过 40MB，已取消读取';
             status(root, '文件过大，请压缩后重试', 'error');
             return;
@@ -409,12 +422,14 @@ const mountTool = (() => {
   }
 
   function observeResults(root) {
-    const outputs = qa(root, '.output,pre,canvas,.preview');
+    const outputs = qa(root, '.output,pre');
     const update = () => {
       const has = !!meaningfulOutput(root);
       root.classList.toggle('ux-has-result', has);
       if (has) status(root, '处理完成，可以复制或下载结果', 'success');
+      else if (q(root, '.ux-status').classList.contains('success')) status(root, '等待生成结果');
     };
+    root.addEventListener('result-change', update);
     const observer = new MutationObserver(update);
     root.addEventListener('dispose', () => observer.disconnect(), { once: true });
     outputs.forEach((output) =>
@@ -476,5 +491,5 @@ const mountTool = (() => {
   };
 })();
 
-return {mountTool,MAX_FILE_BYTES,formatBytes,esc,copy,download,panel,textButtons,countLines,zipStore,xText,q,qa,dateInput};
+return {mountTool,MAX_FILE_BYTES,formatBytes,esc,copy,download,panel,textButtons,countLines,zipStore,xText,q,qa,dateInput,setResult};
 })();
