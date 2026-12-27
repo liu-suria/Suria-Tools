@@ -41,3 +41,7 @@ node scripts/build.mjs
 ## 性能边界
 
 首页速度仍取决于静态托管节点、网络延迟与压缩。重构去除了首屏的 24 个阻塞样式/延迟执行脚本请求，但不承诺任意网络下都能一秒完成。验证结果见 `REFACTOR_AUDIT.md`。
+
+## 维护与验证
+
+改动后用 `node scripts/build.mjs --check` 检查生成文件是否同步。开发与测试命令见 [工具维护](TOOL_DEVELOPMENT.md)，模块职责和实测范围见 [架构治理](docs/architecture-governance.md)。CI 仅验证，不发布。

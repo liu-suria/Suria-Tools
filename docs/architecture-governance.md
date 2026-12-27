@@ -14,14 +14,30 @@
 | P1 | 三份图片加载、编码、格式化，多份内联样式和未引用样式，旧工作台与图像实现仍打包 | 共享浏览器 I/O 和编码器，保留不同压缩策略。验证本地 WASM 与导出尺寸 |
 | P1 | 构建和手工验收脱节，静态清单可过期 | 无写入构建校验、依赖边界、浏览器回归和 CI |
 
+## 当前架构与所有权
+
+首页只包含模板、基础样式和 home.js。首次点击或直达才下载哈希包。脚本在单个闭包内运行，只挂出 window.renderSuriaTool。构建在无 DOM 的 Node VM 内执行同一闭包，投影六个可发布字段。这样保留传统静态站和根目录相对路径，避免再维护一套构建专用注册顺序。
+
+| 所有者 | 数据和生命周期 |
+| --- | --- |
+| home.js | URL 和历史、搜索、分类、主题、收藏、最近使用、安装。保留 favorites、recent、usage、theme，最近存 20 条、菜单显示 10 条、首页 8 条。旧 workspaces 仅在用户重置时清除 |
+| tools/registry.js | 81 个条目按展示顺序声明。名称、分类、图标、说明、关键词、示例、依赖和渲染器同处。tool-catalog.json 是输出，已删除旧的内部补丁标记 |
+| tools/mount.js | 按需加载本地脚本，失败后可重试。每次重置或换页更换根节点，延迟返回先检查连接状态。统一示例、快捷键、文件信息、错误卡和结果观察 |
+| tools/shared.js、image-io.js | 文本操作、转义、复制、下载、ZIP、文件上限与单位。图片解码、画布、拖放、编码器在 image-io。处理结果留在内存，页面离开时释放预览资源 |
+| 工具模块 | text、qr、developer、network、time、design、calculators 按用途组织。图片工作台、拼接、编辑和 Base64 各自管理输入输出。工作台 ±200 KB 和拼接 8% 限制在 10–200 KB 的规则各自保留 |
+| 样式 | base.css 定义明暗主题变量，navigation.css 持有顶栏高度。首页样式内联，工具样式独立打包。移除运行时样式注入和无入口的工作台规则 |
+| 构建与检查 | scripts/build.mjs 生成首页、目录、清单和两个哈希包。只读校验逐字节比较。CI 在 push 和 PR 运行，只有读取权限 |
+
+工具代码依赖方向为挂载层 → 注册表 → 各工具 → 图片 I/O → 共享函数。允许直接使用更底层的共享能力。tests/boundaries.mjs 用词法作用域核对跨文件引用，禁止工具互调、反向引用、重复声明、未知全局、直接网络与持久化调用。动态导入限图片 I/O 下的本地 vendor。此检查覆盖显式引用，不能替代实际请求拦截。Markdown 使用惰性模板，只保留明确的链接和内嵌图片，外部图片不自动加载。
+
+## 剩余范围
+
+P0 与 P1 的本轮目标已落实。后续新增格式或手势时优先补充对应输入及下载样本。浏览器回归覆盖全部入口和代表性操作，未穷举所有算法、设备、真实中文键盘和平台安装提示。未改 vendor 兼容入口、缓存策略、九种分类或现有链接。未新增框架、后端、埋点、运行时安装步骤或离线缓存承诺。
+
 ## 验证记录
 
 - 远程 FnOS-DX5189，基线构建后 5 个文件 SHA-256 一致。
 - 远程 YD-1380，Chromium 基线。首页零 JS/CSS 请求，搜索、主题、收藏、JSON、历史、81 项初始化、390px 首页和 PNG 旋转下载通过。重置后输入法组合期间及普通 Ctrl+Enter 均执行两次，返回首页工具链接剩 0 个。回归断言预期分别为 0、1、81。
-
-## Pending User Decisions
-
-无。暂不改变工具集合、压缩目标容差、中文文案或静态发布方式。
 
 基线命令
 
@@ -42,3 +58,24 @@ t3-remote-test --medium --browser 'hostname && cp tool-catalog.json /tmp/suria-o
 t3-remote-test --light 'hostname && cp tool-catalog.json /tmp/suria-old.json && node scripts/build.mjs && node -e '\''const normalize=p=>require(p).map(({__uxPatched,...t})=>t);require("node:assert/strict").deepEqual(normalize("./tool-catalog.json"),normalize("/tmp/suria-old.json"))'\'' && npm install --no-save --no-package-lock --no-audit --no-fund acorn@8.15.0 eslint-scope@8.4.0 globals@16.3.0 && node tests/boundaries.mjs'
 t3-remote-test --medium --browser 'hostname && node scripts/build.mjs && hostname && npm install --no-save --no-package-lock --no-audit --no-fund playwright-core@1.61.1 && CHROMIUM=$(find "$HOME/.cache/ms-playwright" -name chrome-headless-shell -type f | sort -V | tail -1) node tests/browser.mjs'
 ```
+
+第三批。Ubuntu-YD7989 复测 Markdown 内嵌图片、外链、运行包与 YAML 失败重试、延迟依赖、裁剪和异常文件通过。拼接测试最初误等图片而超时，改为点击实际下载按钮并检查文件头。单测和声明检查通过。下一轮九宫格按钮一次超过 7 秒，未确认原因。YD-1380 定向跑图片流程通过，包括 32×48 拼接下载。完整验收保留输出断言，九宫格等待上限为 15 秒，并记录失败页面状态。
+
+```sh
+# Ubuntu-YD7989
+t3-remote-test --medium --browser 'hostname && node scripts/build.mjs && hostname && npm install --no-save --no-package-lock --no-audit --no-fund playwright-core@1.61.1 && CHROMIUM=$(find "$HOME/.cache/ms-playwright" -name chrome-headless-shell -type f | sort -V | tail -1) node tests/browser.mjs'
+t3-remote-test --light 'hostname && node scripts/build.mjs && node --test tests/contracts.test.mjs && npm install --no-save --no-package-lock --no-audit --no-fund acorn@8.15.0 eslint-scope@8.4.0 globals@16.3.0 && node tests/boundaries.mjs'
+t3-remote-test --medium --browser 'hostname && node scripts/build.mjs && node scripts/build.mjs --check && npm install --no-save --no-package-lock --no-audit --no-fund acorn@8.15.0 eslint-scope@8.4.0 globals@16.3.0 acorn-walk@8.3.4 playwright-core@1.61.1 && node tests/boundaries.mjs && CHROMIUM=$(find "$HOME/.cache/ms-playwright" -name chrome-headless-shell -type f | sort -V | tail -1) node tests/browser.mjs'
+# YD-1380
+t3-remote-test --medium --browser 'hostname && npm install --no-save --no-package-lock --no-audit --no-fund playwright-core@1.61.1 && export CHROMIUM=$(find "$HOME/.cache/ms-playwright" -name chrome-headless-shell -type f | sort -V | tail -1) && sed -e '\''/^  await page.goto(origin);/,/^  await page.setViewportSize/{ /^  await page.setViewportSize/!d; }'\'' -e '\''/^  await page.goto(origin + .*json.*);/,/^  await open(.image-crop.)/{ /^  await open(.image-crop.)/!d; }'\'' tests/browser.mjs | node --input-type=module'
+```
+
+最终整包在远程 Ubuntu-YD7989 通过。构建与两份哈希资源一致，15 个工具脚本 151 个顶层声明通过分层检查，6 项测试通过。负例在临时目录中验证过期文件、重复 ID、跨工具依赖和联网调用确实被拒绝。Chromium 在 1366×850 与 390×844 下运行，81 项逐个打开，检查初始无 JS/CSS 请求、收藏提示、历史、IME、JSON、YAML、Markdown、加载恢复、PNG/JPEG WASM、ZIP、裁剪和拼接。拦截器未报告站外请求。本机 dev-ubuntu 使用 `node scripts/build.mjs` 落盘并用 Git 对照目录，产物为 runtime.829bbc68d9b7.js、tools.7a85f4d5fb2e.css。远端只同步工作区输入，不回传生成文件。
+
+```sh
+t3-remote-test --heavy --browser 'hostname && node scripts/build.mjs --check && npm install --no-save --no-package-lock --no-audit --no-fund acorn@8.15.0 eslint-scope@8.4.0 globals@16.3.0 acorn-walk@8.3.4 playwright-core@1.61.1 && node tests/boundaries.mjs && node --test tests/*.test.mjs && CHROMIUM=$(find "$HOME/.cache/ms-playwright" -name chrome-headless-shell -type f | sort -V | tail -1) node tests/browser.mjs'
+```
+
+## Pending User Decisions
+
+无。尚未合并、推送或部署。线上缓存头及 GitHub 托管的工作流未在本轮执行。
