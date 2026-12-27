@@ -86,15 +86,18 @@ async function cropJpeg(canvas) {
 // Selection can change before decoding completes. Only the current selection may paint.
 function bindImageInput(root, onReady, invalidate, onError = toast) {
   const input = root.querySelector('#f');
+  let selection = 0;
   input.onchange = async () => {
+    const current = ++selection;
     const file = input.files[0];
+    const isCurrent = () => root.isConnected && current === selection && input.files[0] === file;
     invalidate();
     if (!file) return;
     try {
       const image = await loadImageFile(file);
-      if (root.isConnected && input.files[0] === file) await onReady(file, image);
+      if (isCurrent()) await onReady(file, image, isCurrent);
     } catch (error) {
-      if (root.isConnected && input.files[0] === file) onError(error.message);
+      if (isCurrent()) onError(error.message);
     }
   };
 }

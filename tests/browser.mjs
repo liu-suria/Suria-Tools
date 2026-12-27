@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname } from 'node:path';
 import { chromium } from 'playwright-core';
+import { verifyEditorRaces } from './editor-races.mjs';
 
 const catalog = JSON.parse(await readFile('tool-catalog.json'));
 const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.wasm': 'application/wasm' };
@@ -220,6 +221,7 @@ try {
   const result = await readFile(await (await stitched).path());
   assert.deepEqual([result.readUInt32BE(16), result.readUInt32BE(20)], [32, 48]);
   console.log('Crop, oversized and invalid file handling, two-image stitch passed');
+  await verifyEditorRaces(page, origin, file);
   assert.deepEqual(errors, []);
 } catch (error) {
   const page = browser?.contexts()[0]?.pages()[0];

@@ -138,10 +138,14 @@ const toast = (s) => {
   function render() {
     window.renderSuriaTool(current, freshBody(), render);
   }
-  async function route() {
+  function resolvedToolId() {
     const id = new URLSearchParams(location.search).get('tool');
+    return cards.has(id) ? id : null;
+  }
+  async function route() {
+    const id = resolvedToolId();
     const card = cards.get(id);
-    current = card ? id : null;
+    current = id;
     showMenu(false);
     $('#sidebar').classList.remove('open');
     $('#homeView').classList.toggle('hidden', !!card);
@@ -309,7 +313,10 @@ const toast = (s) => {
       showMenu(false);
     }
   });
-  addEventListener('popstate', route);
+  addEventListener('popstate', () => {
+    // Fragment navigation belongs to the browser. Keep the live editor and its unsaved input.
+    if (resolvedToolId() !== current) route();
+  });
   addEventListener('storage', () => {
     theme();
     saved();

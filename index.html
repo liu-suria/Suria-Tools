@@ -300,10 +300,14 @@ main{margin-left:242px!important;padding-top:var(--suria-topbar-height)!importan
   function render() {
     window.renderSuriaTool(current, freshBody(), render);
   }
-  async function route() {
+  function resolvedToolId() {
     const id = new URLSearchParams(location.search).get('tool');
+    return cards.has(id) ? id : null;
+  }
+  async function route() {
+    const id = resolvedToolId();
     const card = cards.get(id);
-    current = card ? id : null;
+    current = id;
     showMenu(false);
     $('#sidebar').classList.remove('open');
     $('#homeView').classList.toggle('hidden', !!card);
@@ -326,7 +330,7 @@ main{margin-left:242px!important;padding-top:var(--suria-topbar-height)!importan
         stylesheet = null;
         throw error;
       });
-      runtime ||= load('script', 'runtime.829bbc68d9b7.js').catch((error) => {
+      runtime ||= load('script', 'runtime.e49e08fe0cdf.js').catch((error) => {
         runtime = null;
         throw error;
       });
@@ -471,7 +475,10 @@ main{margin-left:242px!important;padding-top:var(--suria-topbar-height)!importan
       showMenu(false);
     }
   });
-  addEventListener('popstate', route);
+  addEventListener('popstate', () => {
+    // Fragment navigation belongs to the browser. Keep the live editor and its unsaved input.
+    if (resolvedToolId() !== current) route();
+  });
   addEventListener('storage', () => {
     theme();
     saved();

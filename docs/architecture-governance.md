@@ -70,10 +70,28 @@ t3-remote-test --medium --browser 'hostname && node scripts/build.mjs && node sc
 t3-remote-test --medium --browser 'hostname && npm install --no-save --no-package-lock --no-audit --no-fund playwright-core@1.61.1 && export CHROMIUM=$(find "$HOME/.cache/ms-playwright" -name chrome-headless-shell -type f | sort -V | tail -1) && sed -e '\''/^  await page.goto(origin);/,/^  await page.setViewportSize/{ /^  await page.setViewportSize/!d; }'\'' -e '\''/^  await page.goto(origin + .*json.*);/,/^  await open(.image-crop.)/{ /^  await open(.image-crop.)/!d; }'\'' tests/browser.mjs | node --input-type=module'
 ```
 
-最终整包在远程 Ubuntu-YD7989 通过。构建与两份哈希资源一致，15 个工具脚本 151 个顶层声明通过分层检查，6 项测试通过。负例在临时目录中验证过期文件、重复 ID、跨工具依赖和联网调用确实被拒绝。Chromium 在 1366×850 与 390×844 下运行，81 项逐个打开，检查初始无 JS/CSS 请求、收藏提示、历史、IME、JSON、YAML、Markdown、加载恢复、PNG/JPEG WASM、ZIP、裁剪和拼接。拦截器未报告站外请求。本机 dev-ubuntu 使用 `node scripts/build.mjs` 落盘并用 Git 对照目录，产物为 runtime.829bbc68d9b7.js、tools.7a85f4d5fb2e.css。远端只同步工作区输入，不回传生成文件。
+首轮治理整包在远程 Ubuntu-YD7989 通过。构建与两份哈希资源一致，15 个工具脚本 151 个顶层声明通过分层检查，6 项测试通过。负例在临时目录中验证过期文件、重复 ID、跨工具依赖和联网调用确实被拒绝。Chromium 在 1366×850 与 390×844 下运行，81 项逐个打开，检查初始无 JS/CSS 请求、收藏提示、历史、IME、JSON、YAML、Markdown、加载恢复、PNG/JPEG WASM、ZIP、裁剪和拼接。拦截器未报告站外请求。本机 dev-ubuntu 使用 `node scripts/build.mjs` 落盘并用 Git 对照目录，产物为 runtime.829bbc68d9b7.js、tools.7a85f4d5fb2e.css。远端只同步工作区输入，不回传生成文件。
 
 ```sh
 t3-remote-test --heavy --browser 'hostname && node scripts/build.mjs --check && npm install --no-save --no-package-lock --no-audit --no-fund acorn@8.15.0 eslint-scope@8.4.0 globals@16.3.0 acorn-walk@8.3.4 playwright-core@1.61.1 && node tests/boundaries.mjs && node --test tests/*.test.mjs && CHROMIUM=$(find "$HOME/.cache/ms-playwright" -name chrome-headless-shell -type f | sort -V | tail -1) node tests/browser.mjs'
+```
+
+## 独立终审第一轮修复
+
+在 0f74742 上，远程 Ubuntu-YD7989 的 Chromium 先复现两类问题。测试延后一次真实编码或文件读取的返回，换图后旧裁剪仍能下载，信息表回到 A.png，清空后又出现一个图标。Markdown 点击页内链接、后退和前进都把草稿重置为示例，并额外计入 3 次使用。
+
+- 选图时递增序号，解码和 EXIF 读取完成后再次确认选择有效。裁剪在编码前固定文件名和格式，过期结果不写入下载状态。图标生成在最后一次编码完成后统一发布，换图、清空和重新生成都会使旧任务失效。
+- 历史导航只在解析出的工具 ID 变化时重新挂载。浏览器自行处理同页锚点，保留输入和使用计数。
+
+远程 t3-gcp-tw-8c 构建、只读校验、15 个脚本的依赖检查、6 项测试和 Chromium 全套回归通过。81 个工具均成功打开。切换到 60×40 的 B.png 后，旧裁剪没有重现，新下载 B-crop.png 的文件头为 48×32。信息表保留 B.png，清空后图标为 0 项，重新生成可下载 B-32x32.png。锚点三次导航均保留草稿且未增加使用次数。本机 dev-ubuntu 用相同命令生成 Git 所需文件，运行包 runtime.e49e08fe0cdf.js 和样式 tools.7a85f4d5fb2e.css 与远端一致，目录未变。
+
+```sh
+# Ubuntu-YD7989，修复前，预期失败
+t3-remote-test --medium --browser 'hostname && npm install --no-save --no-package-lock --no-audit --no-fund playwright-core@1.61.1 && CHROMIUM=$(find "$HOME/.cache/ms-playwright" -name chrome-headless-shell -type f | sort -V | tail -1) node tests/browser.mjs'
+# t3-gcp-tw-8c，修复后
+t3-remote-test --medium --browser 'hostname && node scripts/build.mjs && node scripts/build.mjs --check && npm install --no-save --no-package-lock --no-audit --no-fund acorn@8.15.0 eslint-scope@8.4.0 globals@16.3.0 acorn-walk@8.3.4 playwright-core@1.61.1 && node tests/boundaries.mjs && node --test tests/*.test.mjs && CHROMIUM=$(find "$HOME/.cache/ms-playwright" -name chrome-headless-shell -type f | sort -V | tail -1) node tests/browser.mjs'
+# dev-ubuntu，写入工作树
+hostname && node scripts/build.mjs && git diff --exit-code -- tool-catalog.json
 ```
 
 ## Pending User Decisions

@@ -295,7 +295,20 @@ function crop(root) {
     drag,
     out,
     name,
-    url;
+    url,
+    run = 0;
+  const emptyPreview = q('#out').textContent;
+  const emptyMeta = q('#meta').textContent;
+  function clearCrop() {
+    run++;
+    out = null;
+    if (url) URL.revokeObjectURL(url);
+    url = null;
+    q('#dl').classList.add('hidden');
+    q('#out').className = 'pro-preview empty-state';
+    q('#out').textContent = emptyPreview;
+    q('#meta').textContent = emptyMeta;
+  }
   function apply() {
     if (!img) return;
     const r = q('#ratio').value;
@@ -365,8 +378,7 @@ function crop(root) {
     },
     () => {
       img = null;
-      out = null;
-      q('#dl').classList.add('hidden');
+      clearCrop();
     },
   );
   q('#ratio').onchange = () => {
@@ -473,6 +485,7 @@ function crop(root) {
   };
   q('#go').onclick = async () => {
     if (!img) return toast('请选择图片');
+    const current = ++run;
     const pc = q('#canvas'),
       sx = img.naturalWidth / pc.width,
       sy = img.naturalHeight / pc.height,
@@ -486,11 +499,14 @@ function crop(root) {
       c = createCanvas(ow, oh),
       x = c.getContext('2d');
     x.drawImage(img, b.x * sx, b.y * sy, b.w * sx, b.h * sy, 0, 0, ow, oh);
-    const type = q('#type').value === 'same' ? mimeOf(file) : q('#type').value;
-    out = type === 'image/jpeg' ? await cropJpeg(c) : await toBlob(c, 'image/png');
-    if (!root.isConnected) return;
-    const e = type === 'image/jpeg' ? 'jpg' : 'png';
-    name = `${safe(file.name)}-crop.${q('#type').value === 'same' ? extOf(file) : e}`;
+    const format = q('#type').value;
+    const type = format === 'same' ? mimeOf(file) : format;
+    const extension = format === 'same' ? extOf(file) : type === 'image/jpeg' ? 'jpg' : 'png';
+    const filename = `${safe(file.name)}-crop.${extension}`;
+    const blob = type === 'image/jpeg' ? await cropJpeg(c) : await toBlob(c, 'image/png');
+    if (!root.isConnected || current !== run || file !== q('#f').files[0]) return;
+    out = blob;
+    name = filename;
     if (url) URL.revokeObjectURL(url);
     url = URL.createObjectURL(out);
     q('#out').className = 'pro-preview';
@@ -548,12 +564,15 @@ function imageInfo(root) {
   const q = (s) => root.querySelector(s);
   bindImageInput(
     root,
-    async (f, i) => {
-      const ex = parseExif(await f.arrayBuffer()),
+    async (f, i, isCurrent) => {
+      const { name, type, size, lastModified } = f;
+      const bytes = await f.arrayBuffer();
+      if (!isCurrent()) return;
+      const ex = parseExif(bytes),
         rows = [
-          ['文件名', f.name],
-          ['格式', f.type || '未知'],
-          ['文件大小', formatBytes(f.size)],
+          ['文件名', name],
+          ['格式', type || '未知'],
+          ['文件大小', formatBytes(size)],
           ['像素尺寸', `${i.naturalWidth}×${i.naturalHeight}`],
           ['宽高比', (i.naturalWidth / i.naturalHeight).toFixed(4)],
           ['相机品牌', ex.make || '未记录'],
@@ -561,7 +580,7 @@ function imageInfo(root) {
           ['镜头', ex.lens || '未记录'],
           ['拍摄时间', ex.date || ex.modify || '未记录'],
           ['拍摄地点', '未记录或未解析到 GPS'],
-          ['最后修改时间', new Date(f.lastModified).toLocaleString()],
+          ['最后修改时间', new Date(lastModified).toLocaleString()],
         ];
       q('#preview').className = 'pro-preview';
       i.alt = '图片预览';
@@ -598,10 +617,23 @@ function iconSizeEditor(root) {
     </div>`;
   const file = root.querySelector('#iconFile'),
     results = root.querySelector('#iconResults'),
+    summary = root.querySelector('#iconSummary'),
     padding = root.querySelector('#iconPadding'),
     radius = root.querySelector('#iconRadius');
+  const initialSummary = summary.textContent;
+  let run = 0;
   let outputs = [];
-  root.addEventListener('dispose', () => outputs.forEach((o) => URL.revokeObjectURL(o.url)), { once: true });
+  function clearIcons() {
+    run++;
+    outputs.forEach((o) => URL.revokeObjectURL(o.url));
+    outputs = [];
+    results.className = 'icon-result-grid empty-state';
+    results.textContent = '请选择一张图片';
+    summary.textContent = initialSummary;
+    root.querySelector('#downloadAllIcons').classList.add('hidden');
+  }
+  root.addEventListener('dispose', clearIcons, { once: true });
+  file.onchange = clearIcons;
   padding.oninput = () => (root.querySelector('#paddingText').textContent = `${padding.value}%`);
   radius.oninput = () => (root.querySelector('#radiusText').textContent = `${radius.value}%`);
   root.querySelector('#addIconSize').onclick = () => {
@@ -616,11 +648,7 @@ function iconSizeEditor(root) {
   };
   root.querySelector('#clearIcons').onclick = () => {
     file.value = '';
-    outputs.forEach((o) => URL.revokeObjectURL(o.url));
-    outputs = [];
-    results.className = 'icon-result-grid empty-state';
-    results.textContent = '请选择一张图片';
-    root.querySelector('#downloadAllIcons').classList.add('hidden');
+    clearIcons();
   };
   root.querySelector('#generateIcons').onclick = async () => {
     const f = file.files[0];
@@ -629,14 +657,18 @@ function iconSizeEditor(root) {
       .map((x) => Number(x.value))
       .sort((a, b) => a - b);
     if (!sizes.length) return toast('至少选择一个尺寸');
-    const img = await loadImageFile(f),
+    clearIcons();
+    const current = run;
+    const isCurrent = () => root.isConnected && current === run && f === file.files[0];
+    const base = safe(f.name),
       fit = root.querySelector('#iconFit').value,
       pad = Number(padding.value) / 100,
       rad = Number(radius.value) / 100,
       bg = root.querySelector('#iconBg').value,
       transparent = root.querySelector('#iconTransparent').checked;
-    outputs.forEach((o) => URL.revokeObjectURL(o.url));
-    outputs = [];
+    const img = await loadImageFile(f);
+    if (!isCurrent()) return;
+    const icons = [];
     for (const size of sizes) {
       const c = document.createElement('canvas');
       c.width = c.height = size;
@@ -664,9 +696,10 @@ function iconSizeEditor(root) {
       }
       x.drawImage(img, (size - dw) / 2, (size - dh) / 2, dw, dh);
       const blob = await toBlob(c, 'image/png');
-      if (!root.isConnected) return;
-      outputs.push({ blob, url: URL.createObjectURL(blob), name: `${safe(f.name)}-${size}x${size}.png`, size });
+      if (!isCurrent()) return;
+      icons.push({ blob, name: `${base}-${size}x${size}.png`, size });
     }
+    outputs = icons.map((icon) => ({ ...icon, url: URL.createObjectURL(icon.blob) }));
     results.className = 'icon-result-grid';
     results.innerHTML = outputs
       .map(
@@ -681,11 +714,17 @@ function iconSizeEditor(root) {
           download(o.name, o.blob);
         }),
     );
-    root.querySelector('#iconSummary').textContent = `已生成 ${outputs.length} 个尺寸，全部为高清 PNG`;
+    summary.textContent = `已生成 ${outputs.length} 个尺寸，全部为高清 PNG`;
     root.querySelector('#downloadAllIcons').classList.remove('hidden');
   };
-  root.querySelector('#downloadAllIcons').onclick = () =>
-    outputs.forEach((o, i) => setTimeout(() => download(o.name, o.blob), i * 160));
+  root.querySelector('#downloadAllIcons').onclick = () => {
+    const current = run;
+    outputs.forEach((o, i) =>
+      setTimeout(() => {
+        if (current === run && root.isConnected) download(o.name, o.blob);
+      }, i * 160),
+    );
+  };
 }
 
 function svgPngTool(el) {
