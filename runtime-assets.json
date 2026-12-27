@@ -4,17 +4,14 @@
     "index.html"
   ],
   "onDemand": [
-    "runtime.9dcc0230eb47.js",
-    "tools.5db68bf861f3.css"
+    "runtime.38a22735e082.js",
+    "tools.b834f0d6188e.css"
   ],
   "sourceScripts": [
     "final.js",
     "tools-extra.js",
     "enhancements.js",
-    "home-fix.js",
-    "navigation-fix.js",
     "category-order.js",
-    "recent-section.js",
     "tool-quality.js",
     "image-base64.js",
     "qr-enhanced.js",

@@ -39,14 +39,6 @@
     root.querySelector('#downloadAllIcons').onclick=()=>outputs.forEach((o,i)=>setTimeout(()=>download(o.name,o.blob),i*160));
   }
 
-  function enhanceHome(){
-    const hero=document.querySelector('.hero');if(hero&&!hero.querySelector('.hero-actions'))hero.querySelector('div').insertAdjacentHTML('beforeend','<div class="hero-actions"><button class="secondary" data-open-feature="icon-size-editor">制作图标</button><button class="secondary" data-focus-search>搜索全部工具</button></div>');
-    document.querySelectorAll('[data-open-feature]').forEach(b=>b.onclick=()=>openTool(b.dataset.openFeature));
-    document.querySelectorAll('[data-focus-search]').forEach(b=>b.onclick=()=>{document.querySelector('#search').focus();document.querySelector('#search').scrollIntoView({behavior:'smooth',block:'center'})});
-    const content=document.querySelector('#homeView .content');if(content&&!document.querySelector('#privacyStrip'))content.insertAdjacentHTML('afterbegin','<section id="privacyStrip" class="privacy-strip"><span>🔒</span><div><strong>本地优先处理</strong><p>图片、文本和编码内容优先只在当前浏览器处理，不上传业务数据。</p></div><span>无需登录 · 无服务端存储</span></section>');
-  }
-
   const resize=tools.find(t=>t.id==='image-resize');if(resize){resize.name='图片尺寸调整';resize.desc='按宽高、比例缩放并导出图片'}
   if(!tools.some(t=>t.id==='icon-size-editor'))tools.splice(Math.max(0,tools.findIndex(t=>t.id==='image-resize')+1),0,T('icon-size-editor','图片工具','APP','应用图标生成器','生成 favicon、PWA 与 App 常用尺寸图标','icon favicon app pwa resize crop',iconSizeEditor));
-  const oldRenderHome=renderHome;renderHome=function(){oldRenderHome();enhanceHome()};
 })();

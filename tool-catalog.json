@@ -5,8 +5,7 @@
     "icon": "🖼",
     "name": "专业图片工作台",
     "desc": "调整尺寸、压缩体积并转换图片格式",
-    "keys": "image photo editor",
-    "__uxPatched": true
+    "keys": "image photo editor"
   },
   {
     "id": "image-rotate",
@@ -14,8 +13,7 @@
     "icon": "⟳",
     "name": "图片旋转翻转",
     "desc": "上传后点击方向实时预览并下载",
-    "keys": "image photo editor",
-    "__uxPatched": true
+    "keys": "image photo editor"
   },
   {
     "id": "image-watermark",
@@ -23,8 +21,7 @@
     "icon": "印",
     "name": "图片加水印",
     "desc": "支持单个位置、满屏水印、密度、角度和实时预览",
-    "keys": "image photo editor",
-    "__uxPatched": true
+    "keys": "image photo editor"
   },
   {
     "id": "image-crop",
@@ -32,8 +29,7 @@
     "icon": "✂",
     "name": "图片裁剪",
     "desc": "自由选区、固定比例和拖动裁剪",
-    "keys": "image photo editor",
-    "__uxPatched": true
+    "keys": "image photo editor"
   },
   {
     "id": "nine-grid",
@@ -41,8 +37,7 @@
     "icon": "九",
     "name": "九宫格切图",
     "desc": "上传即生成九张预览，可单独下载或 ZIP 打包",
-    "keys": "grid crop",
-    "__uxPatched": true
+    "keys": "grid crop"
   },
   {
     "id": "icon-size-editor",
@@ -50,8 +45,7 @@
     "icon": "APP",
     "name": "应用图标生成器",
     "desc": "生成 favicon、PWA 与 App 常用尺寸图标",
-    "keys": "icon favicon app pwa resize crop",
-    "__uxPatched": true
+    "keys": "icon favicon app pwa resize crop"
   },
   {
     "id": "image-info",
@@ -59,8 +53,7 @@
     "icon": "ⓘ",
     "name": "全能图片查看",
     "desc": "查看图片基础信息与 EXIF 相机、镜头、时间等元数据",
-    "keys": "image info",
-    "__uxPatched": true
+    "keys": "image info"
   },
   {
     "id": "svg-png",
@@ -68,8 +61,7 @@
     "icon": "SVG",
     "name": "SVG 转 PNG",
     "desc": "将 SVG 文本渲染为 PNG",
-    "keys": "svg png",
-    "__uxPatched": true
+    "keys": "svg png"
   },
   {
     "id": "long-image-stitch",
@@ -77,8 +69,7 @@
     "icon": "▤",
     "name": "拼长图",
     "desc": "多张图片自由排序，纵向或横向拼接成长图",
-    "keys": "拼长图 长图 拼接 图片合并 图片拼图 screenshot stitch image merge",
-    "__uxPatched": true
+    "keys": "拼长图 长图 拼接 图片合并 图片拼图 screenshot stitch image merge"
   },
   {
     "id": "qr",
@@ -86,8 +77,7 @@
     "icon": "▦",
     "name": "二维码生成",
     "desc": "生成带 Logo、配色和底部文字的高清二维码",
-    "keys": "qr code 二维码 logo icon 图标 文字 标题 海报",
-    "__uxPatched": true
+    "keys": "qr code 二维码 logo icon 图标 文字 标题 海报"
   },
   {
     "id": "qr-read",
@@ -95,8 +85,7 @@
     "icon": "⌗",
     "name": "二维码识别",
     "desc": "从图片读取二维码内容",
-    "keys": "扫码 qr reader",
-    "__uxPatched": true
+    "keys": "扫码 qr reader"
   },
   {
     "id": "markdown",
@@ -104,8 +93,7 @@
     "icon": "M↓",
     "name": "Markdown 预览",
     "desc": "实时渲染 Markdown",
-    "keys": "md html",
-    "__uxPatched": true
+    "keys": "md html"
   },
   {
     "id": "text-stats",
@@ -113,8 +101,7 @@
     "icon": "字",
     "name": "字数统计",
     "desc": "统计字符、字数、行数",
-    "keys": "word count",
-    "__uxPatched": true
+    "keys": "word count"
   },
   {
     "id": "replace",
@@ -122,8 +109,7 @@
     "icon": "⇄",
     "name": "批量替换",
     "desc": "查找并替换全部匹配文本",
-    "keys": "find replace",
-    "__uxPatched": true
+    "keys": "find replace"
   },
   {
     "id": "trim-lines",
@@ -131,8 +117,7 @@
     "icon": "⌫",
     "name": "清理空白",
     "desc": "清理行首行尾空格和多余空行",
-    "keys": "trim whitespace",
-    "__uxPatched": true
+    "keys": "trim whitespace"
   },
   {
     "id": "dedupe",
@@ -140,8 +125,7 @@
     "icon": "≡",
     "name": "文本去重",
     "desc": "按行去重并保留顺序",
-    "keys": "remove duplicate",
-    "__uxPatched": true
+    "keys": "remove duplicate"
   },
   {
     "id": "sort-lines",
@@ -149,8 +133,7 @@
     "icon": "↕",
     "name": "文本排序",
     "desc": "按行升序、降序排序",
-    "keys": "sort lines",
-    "__uxPatched": true
+    "keys": "sort lines"
   },
   {
     "id": "case",
@@ -158,8 +141,7 @@
     "icon": "Aa",
     "name": "大小写转换",
     "desc": "英文大小写与标题格式",
-    "keys": "uppercase lowercase",
-    "__uxPatched": true
+    "keys": "uppercase lowercase"
   },
   {
     "id": "line-number",
@@ -167,8 +149,7 @@
     "icon": "№",
     "name": "添加行号",
     "desc": "为每一行添加编号",
-    "keys": "line number",
-    "__uxPatched": true
+    "keys": "line number"
   },
   {
     "id": "prefix-suffix",
@@ -176,8 +157,7 @@
     "icon": "±",
     "name": "前后缀处理",
     "desc": "为每行添加前缀和后缀",
-    "keys": "prefix suffix",
-    "__uxPatched": true
+    "keys": "prefix suffix"
   },
   {
     "id": "slug",
@@ -185,8 +165,7 @@
     "icon": "/",
     "name": "Slug 生成",
     "desc": "标题转换为 URL Slug",
-    "keys": "slug url",
-    "__uxPatched": true
+    "keys": "slug url"
   },
   {
     "id": "reverse",
@@ -194,8 +173,7 @@
     "icon": "↶",
     "name": "文本反转",
     "desc": "反转字符、单词或行",
-    "keys": "reverse text",
-    "__uxPatched": true
+    "keys": "reverse text"
   },
   {
     "id": "char-frequency",
@@ -203,8 +181,7 @@
     "icon": "频",
     "name": "字符频率",
     "desc": "统计非空字符出现次数",
-    "keys": "frequency",
-    "__uxPatched": true
+    "keys": "frequency"
   },
   {
     "id": "json",
@@ -212,8 +189,7 @@
     "icon": "{}",
     "name": "JSON 格式化",
     "desc": "格式化、压缩和校验 JSON",
-    "keys": "beautify minify",
-    "__uxPatched": true
+    "keys": "beautify minify"
   },
   {
     "id": "yaml-json",
@@ -221,8 +197,7 @@
     "icon": "Y",
     "name": "YAML / JSON",
     "desc": "YAML 与 JSON 双向转换",
-    "keys": "yaml json convert",
-    "__uxPatched": true
+    "keys": "yaml json convert"
   },
   {
     "id": "regex",
@@ -230,8 +205,7 @@
     "icon": ".*",
     "name": "正则测试",
     "desc": "实时测试正则表达式",
-    "keys": "regexp tester",
-    "__uxPatched": true
+    "keys": "regexp tester"
   },
   {
     "id": "jwt",
@@ -239,8 +213,7 @@
     "icon": "JWT",
     "name": "JWT 解析",
     "desc": "本地解析 Header 与 Payload",
-    "keys": "token decode",
-    "__uxPatched": true
+    "keys": "token decode"
   },
   {
     "id": "uuid",
@@ -248,8 +221,7 @@
     "icon": "#",
     "name": "UUID 生成",
     "desc": "批量生成 UUID v4",
-    "keys": "guid random",
-    "__uxPatched": true
+    "keys": "guid random"
   },
   {
     "id": "password",
@@ -257,8 +229,7 @@
     "icon": "✦",
     "name": "随机密码",
     "desc": "生成高强度随机密码",
-    "keys": "password generator",
-    "__uxPatched": true
+    "keys": "password generator"
   },
   {
     "id": "hash",
@@ -266,8 +237,7 @@
     "icon": "⌁",
     "name": "SHA 哈希",
     "desc": "生成 SHA-1、256、512",
-    "keys": "digest hash",
-    "__uxPatched": true
+    "keys": "digest hash"
   },
   {
     "id": "hmac",
@@ -275,8 +245,7 @@
     "icon": "H",
     "name": "HMAC 生成",
     "desc": "使用密钥生成 HMAC",
-    "keys": "hmac crypto",
-    "__uxPatched": true
+    "keys": "hmac crypto"
   },
   {
     "id": "xml",
@@ -284,8 +253,7 @@
     "icon": "<>",
     "name": "XML 格式化",
     "desc": "格式化 XML 文本",
-    "keys": "xml format",
-    "__uxPatched": true
+    "keys": "xml format"
   },
   {
     "id": "sql",
@@ -293,8 +261,7 @@
     "icon": "SQL",
     "name": "SQL 格式化",
     "desc": "基础 SQL 排版与压缩",
-    "keys": "sql formatter",
-    "__uxPatched": true
+    "keys": "sql formatter"
   },
   {
     "id": "curl-fetch",
@@ -302,8 +269,7 @@
     "icon": "↗",
     "name": "Curl 转 Fetch",
     "desc": "将常见 Curl 转换为 Fetch",
-    "keys": "curl javascript",
-    "__uxPatched": true
+    "keys": "curl javascript"
   },
   {
     "id": "curl-axios",
@@ -311,8 +277,7 @@
     "icon": "Ax",
     "name": "Curl 转 Axios",
     "desc": "Curl 转 Axios 配置",
-    "keys": "curl axios",
-    "__uxPatched": true
+    "keys": "curl axios"
   },
   {
     "id": "curl-python",
@@ -320,8 +285,7 @@
     "icon": "Py",
     "name": "Curl 转 Python",
     "desc": "Curl 转 requests",
-    "keys": "curl python",
-    "__uxPatched": true
+    "keys": "curl python"
   },
   {
     "id": "env-json",
@@ -329,8 +293,7 @@
     "icon": ".env",
     "name": ".env / JSON",
     "desc": "环境变量和 JSON 双向转换",
-    "keys": "env json",
-    "__uxPatched": true
+    "keys": "env json"
   },
   {
     "id": "json-path",
@@ -338,8 +301,7 @@
     "icon": "$.",
     "name": "JSON 路径提取",
     "desc": "按点路径读取 JSON 值",
-    "keys": "json path",
-    "__uxPatched": true
+    "keys": "json path"
   },
   {
     "id": "json-sort",
@@ -347,8 +309,7 @@
     "icon": "JS",
     "name": "JSON 键排序",
     "desc": "递归排序 JSON 对象键",
-    "keys": "json sort",
-    "__uxPatched": true
+    "keys": "json sort"
   },
   {
     "id": "csv-json",
@@ -356,8 +317,7 @@
     "icon": "CSV",
     "name": "CSV / JSON",
     "desc": "简单 CSV 和 JSON 数组互转",
-    "keys": "csv json",
-    "__uxPatched": true
+    "keys": "csv json"
   },
   {
     "id": "number-base",
@@ -365,8 +325,7 @@
     "icon": "进",
     "name": "进制转换",
     "desc": "二八十十六进制互转",
-    "keys": "radix base",
-    "__uxPatched": true
+    "keys": "radix base"
   },
   {
     "id": "random-number",
@@ -374,8 +333,7 @@
     "icon": "骰",
     "name": "随机数生成",
     "desc": "生成指定范围随机整数",
-    "keys": "random number",
-    "__uxPatched": true
+    "keys": "random number"
   },
   {
     "id": "http-status",
@@ -383,8 +341,7 @@
     "icon": "HTTP",
     "name": "HTTP 状态码",
     "desc": "查询常见 HTTP 状态码",
-    "keys": "status code",
-    "__uxPatched": true
+    "keys": "status code"
   },
   {
     "id": "mime",
@@ -392,8 +349,7 @@
     "icon": "MIME",
     "name": "MIME 查询",
     "desc": "查询常见扩展名 MIME",
-    "keys": "mime type",
-    "__uxPatched": true
+    "keys": "mime type"
   },
   {
     "id": "lorem",
@@ -401,8 +357,7 @@
     "icon": "¶",
     "name": "占位文本",
     "desc": "生成中文或英文占位段落",
-    "keys": "lorem ipsum",
-    "__uxPatched": true
+    "keys": "lorem ipsum"
   },
   {
     "id": "diff",
@@ -410,8 +365,7 @@
     "icon": "≠",
     "name": "文本 Diff",
     "desc": "逐行比较两段文本",
-    "keys": "compare diff",
-    "__uxPatched": true
+    "keys": "compare diff"
   },
   {
     "id": "base64-image",
@@ -419,8 +373,7 @@
     "icon": "图64",
     "name": "图片 Base64 互转",
     "desc": "图片与 Base64、Data URL 双向转换并支持预览下载",
-    "keys": "image base64 data url encode decode 图片 互转",
-    "__uxPatched": true
+    "keys": "image base64 data url encode decode 图片 互转"
   },
   {
     "id": "base64",
@@ -428,8 +381,7 @@
     "icon": "B64",
     "name": "Base64 编解码",
     "desc": "文本与 Base64 双向转换",
-    "keys": "encode decode",
-    "__uxPatched": true
+    "keys": "encode decode"
   },
   {
     "id": "url",
@@ -437,8 +389,7 @@
     "icon": "%",
     "name": "URL 编解码",
     "desc": "URL 参数编码和解码",
-    "keys": "url encode decode",
-    "__uxPatched": true
+    "keys": "url encode decode"
   },
   {
     "id": "uri-full",
@@ -446,8 +397,7 @@
     "icon": "URI",
     "name": "完整 URI 编解码",
     "desc": "使用 encodeURI 和 decodeURI",
-    "keys": "uri encode",
-    "__uxPatched": true
+    "keys": "uri encode"
   },
   {
     "id": "unicode",
@@ -455,8 +405,7 @@
     "icon": "U+",
     "name": "Unicode 转换",
     "desc": "中文与 Unicode 转义互转",
-    "keys": "unicode escape",
-    "__uxPatched": true
+    "keys": "unicode escape"
   },
   {
     "id": "html-entity",
@@ -464,8 +413,7 @@
     "icon": "&;",
     "name": "HTML 实体转换",
     "desc": "HTML 实体编码和解码",
-    "keys": "html entity",
-    "__uxPatched": true
+    "keys": "html entity"
   },
   {
     "id": "json-string",
@@ -473,8 +421,7 @@
     "icon": "J\"",
     "name": "JSON 字符串转义",
     "desc": "字符串转义和反转义",
-    "keys": "json escape",
-    "__uxPatched": true
+    "keys": "json escape"
   },
   {
     "id": "hex-text",
@@ -482,8 +429,7 @@
     "icon": "0x",
     "name": "Hex 文本转换",
     "desc": "文本与十六进制互转",
-    "keys": "hex string",
-    "__uxPatched": true
+    "keys": "hex string"
   },
   {
     "id": "binary-text",
@@ -491,8 +437,7 @@
     "icon": "01",
     "name": "二进制文本",
     "desc": "文本与二进制互转",
-    "keys": "binary string",
-    "__uxPatched": true
+    "keys": "binary string"
   },
   {
     "id": "timestamp",
@@ -500,8 +445,7 @@
     "icon": "◷",
     "name": "时间戳转换",
     "desc": "时间戳与日期时间互转",
-    "keys": "unix timestamp",
-    "__uxPatched": true
+    "keys": "unix timestamp"
   },
   {
     "id": "date-calc",
@@ -509,8 +453,7 @@
     "icon": "▣",
     "name": "日期计算",
     "desc": "计算两个日期相差天数",
-    "keys": "days date",
-    "__uxPatched": true
+    "keys": "days date"
   },
   {
     "id": "workday",
@@ -518,8 +461,7 @@
     "icon": "工",
     "name": "工作日计算",
     "desc": "统计周一至周五工作日",
-    "keys": "weekday business",
-    "__uxPatched": true
+    "keys": "weekday business"
   },
   {
     "id": "countdown",
@@ -527,8 +469,7 @@
     "icon": "⌛",
     "name": "倒计时",
     "desc": "计算距离目标日期的时间",
-    "keys": "countdown timer",
-    "__uxPatched": true
+    "keys": "countdown timer"
   },
   {
     "id": "age",
@@ -536,8 +477,7 @@
     "icon": "🎂",
     "name": "年龄计算",
     "desc": "计算年龄与已生活天数",
-    "keys": "birthday age",
-    "__uxPatched": true
+    "keys": "birthday age"
   },
   {
     "id": "cron",
@@ -545,8 +485,7 @@
     "icon": "⏱",
     "name": "Cron 生成器",
     "desc": "生成常用 Cron 表达式",
-    "keys": "schedule cron",
-    "__uxPatched": true
+    "keys": "schedule cron"
   },
   {
     "id": "timezone",
@@ -554,8 +493,7 @@
     "icon": "🌐",
     "name": "时区转换",
     "desc": "转换常见时区时间",
-    "keys": "timezone",
-    "__uxPatched": true
+    "keys": "timezone"
   },
   {
     "id": "date-add",
@@ -563,8 +501,7 @@
     "icon": "＋日",
     "name": "日期加减",
     "desc": "日期增加或减少天数",
-    "keys": "date add",
-    "__uxPatched": true
+    "keys": "date add"
   },
   {
     "id": "week-number",
@@ -572,8 +509,7 @@
     "icon": "周",
     "name": "周数计算",
     "desc": "计算日期所在 ISO 周",
-    "keys": "week number",
-    "__uxPatched": true
+    "keys": "week number"
   },
   {
     "id": "url-parser",
@@ -581,8 +517,7 @@
     "icon": "⛓",
     "name": "URL 解析",
     "desc": "拆解 URL 各组成部分",
-    "keys": "url parser",
-    "__uxPatched": true
+    "keys": "url parser"
   },
   {
     "id": "query-builder",
@@ -590,8 +525,7 @@
     "icon": "?",
     "name": "查询参数构建",
     "desc": "JSON 生成 URL 查询参数",
-    "keys": "query string",
-    "__uxPatched": true
+    "keys": "query string"
   },
   {
     "id": "ip-cidr",
@@ -599,8 +533,7 @@
     "icon": "CIDR",
     "name": "IPv4 CIDR 计算",
     "desc": "计算网段和广播地址",
-    "keys": "cidr subnet",
-    "__uxPatched": true
+    "keys": "cidr subnet"
   },
   {
     "id": "ua",
@@ -608,8 +541,7 @@
     "icon": "UA",
     "name": "User-Agent",
     "desc": "查看当前浏览器 User-Agent",
-    "keys": "browser ua",
-    "__uxPatched": true
+    "keys": "browser ua"
   },
   {
     "id": "color",
@@ -617,8 +549,7 @@
     "icon": "◉",
     "name": "颜色转换",
     "desc": "HEX、RGB、HSL 互转",
-    "keys": "color hex rgb hsl",
-    "__uxPatched": true
+    "keys": "color hex rgb hsl"
   },
   {
     "id": "gradient",
@@ -626,8 +557,7 @@
     "icon": "▰",
     "name": "渐变生成器",
     "desc": "生成 CSS 线性渐变",
-    "keys": "css gradient",
-    "__uxPatched": true
+    "keys": "css gradient"
   },
   {
     "id": "contrast",
@@ -635,8 +565,7 @@
     "icon": "◐",
     "name": "颜色对比度",
     "desc": "计算 WCAG 对比度",
-    "keys": "contrast wcag",
-    "__uxPatched": true
+    "keys": "contrast wcag"
   },
   {
     "id": "palette",
@@ -644,8 +573,7 @@
     "icon": "🎨",
     "name": "调色板生成",
     "desc": "根据主色生成明暗色阶",
-    "keys": "palette color",
-    "__uxPatched": true
+    "keys": "palette color"
   },
   {
     "id": "shadow",
@@ -653,8 +581,7 @@
     "icon": "▱",
     "name": "阴影生成器",
     "desc": "可视化生成 box-shadow",
-    "keys": "css shadow",
-    "__uxPatched": true
+    "keys": "css shadow"
   },
   {
     "id": "radius",
@@ -662,8 +589,7 @@
     "icon": "◜",
     "name": "圆角生成器",
     "desc": "生成 border-radius",
-    "keys": "css radius",
-    "__uxPatched": true
+    "keys": "css radius"
   },
   {
     "id": "css-unit",
@@ -671,8 +597,7 @@
     "icon": "px",
     "name": "CSS 单位换算",
     "desc": "px、rem、em 互转",
-    "keys": "css unit",
-    "__uxPatched": true
+    "keys": "css unit"
   },
   {
     "id": "prompt-polish",
@@ -680,8 +605,7 @@
     "icon": "✨",
     "name": "Prompt 结构化",
     "desc": "将需求整理成结构化提示词",
-    "keys": "prompt improve",
-    "__uxPatched": true
+    "keys": "prompt improve"
   },
   {
     "id": "prompt-compress",
@@ -689,8 +613,7 @@
     "icon": "压",
     "name": "Prompt 压缩",
     "desc": "清理重复空白和客套表达",
-    "keys": "prompt compress",
-    "__uxPatched": true
+    "keys": "prompt compress"
   },
   {
     "id": "token-estimate",
@@ -698,8 +621,7 @@
     "icon": "T",
     "name": "Token 估算",
     "desc": "粗略估算中英文 Token 数",
-    "keys": "token count",
-    "__uxPatched": true
+    "keys": "token count"
   },
   {
     "id": "vps-value",
@@ -707,8 +629,7 @@
     "icon": "VPS",
     "name": "VPS 剩余价值",
     "desc": "按有效期、续费价格与过户费计算建议转让价",
-    "keys": "vps 剩余价值 转让价 push 过户费 续费",
-    "__uxPatched": true
+    "keys": "vps 剩余价值 转让价 push 过户费 续费"
   },
   {
     "id": "carpool-share",
@@ -716,8 +637,7 @@
     "icon": "拼",
     "name": "拼车合租计算",
     "desc": "计算拼车合租建议收费、回本与周期利润",
-    "keys": "拼车 合租 车位 分摊 收费 利润 netflix vps",
-    "__uxPatched": true
+    "keys": "拼车 合租 车位 分摊 收费 利润 netflix vps"
   },
   {
     "id": "fare-top-up",
@@ -725,7 +645,6 @@
     "icon": "补",
     "name": "车费补差",
     "desc": "计算档位升级补差、下期抵扣与固定收款金额",
-    "keys": "车费补差 升级 补差价 下期抵扣 固定收款日 拼车 合租",
-    "__uxPatched": true
+    "keys": "车费补差 升级 补差价 下期抵扣 固定收款日 拼车 合租"
   }
 ]

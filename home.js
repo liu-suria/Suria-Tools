@@ -1,76 +1,209 @@
-// Homepage only: no tool implementations or network requests until a tool opens.
+const toast=s=>{const el=$('#toast');el.textContent=s;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),1700)};
+// The static catalog stays mounted, including while the tool bundle is loading.
 (()=>{
   'use strict';
-  const $=s=>document.querySelector(s), all=[...document.querySelectorAll('#allTools .tool-card')];
-  const cards=new Map(all.map(el=>[el.dataset.id,el]));
-  const events=new AbortController(), options={signal:events.signal};
-  const on=(el,type,fn)=>el.addEventListener(type,fn,options);
+  const $=selector=>document.querySelector(selector);
+  const cards=new Map([...document.querySelectorAll('#allTools .tool-card')].map(el=>[el.dataset.id,el]));
+  const input=$('#search'), menu=$('#recentMenu'), panel=$('#recentMenuPanel');
   const get=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
-  const list=key=>{const value=get(key,[]);return Array.isArray(value)?value.filter(id=>cards.has(id)):[]};
   const set=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value))}catch{}};
-  const notify=text=>{const el=$('#toast');el.textContent=text;el.classList.add('show');clearTimeout(notify.timer);notify.timer=setTimeout(()=>el.classList.remove('show'),2400)};
-  function theme(){const dark=get('theme','light')==='dark';document.body.classList.toggle('dark',dark);$('#themeBtn').textContent=dark?'☀️ 浅色模式':'🌙 深色模式'}
+  function list(key){
+    const ids=get(key,[]);
+    return Array.isArray(ids)?[...new Set(ids.filter(id=>cards.has(id)))]:[];
+  }
+  let current=null;
+  function theme(){
+    const dark=get('theme','light')==='dark';
+    document.body.classList.toggle('dark',dark);
+    $('#themeBtn').textContent=dark?'☀️ 浅色模式':'🌙 深色模式';
+  }
   function saved(){
-    const favorites=list('favorites'),recent=list('recent');
-    for(const [selector,ids] of [['#favorites',favorites],['#recent',recent.slice(0,8)]])$(selector).replaceChildren(...ids.map(id=>cards.get(id).cloneNode(true)));
-    $('#recentSection').classList.toggle('hidden',!recent.length||!!$('#search').value);
-    $('#favoriteSection').classList.toggle('hidden',!favorites.length||!!$('#search').value);
-    document.querySelectorAll('[data-star]').forEach(button=>{const yes=favorites.includes(button.dataset.star);button.classList.toggle('on',yes);button.textContent=yes?'★':'☆';button.setAttribute('aria-pressed',String(yes))});
-    const panel=$('#recentMenuPanel');panel.replaceChildren();
+    const favorites=list('favorites'), recent=list('recent');
+    for(const [selector,ids] of [['#favorites',favorites],['#recent',recent.slice(0,8)]]){
+      $(selector).replaceChildren(...ids.map(id=>{
+        const card=cards.get(id).cloneNode(true);
+        card.hidden=false;
+        return card;
+      }));
+    }
+    $('#recentSection').classList.toggle('hidden',!recent.length||!!input.value.trim());
+    $('#favoriteSection').classList.toggle('hidden',!favorites.length||!!input.value.trim());
+    document.querySelectorAll('[data-star]').forEach(button=>{
+      const yes=favorites.includes(button.dataset.star);
+      button.classList.toggle('on',yes);
+      button.textContent=yes?'★':'☆';
+      button.setAttribute('aria-pressed',String(yes));
+    });
+    $('#favoriteBtn').textContent=favorites.includes(current)?'★ 已收藏':'☆ 收藏';
+    panel.replaceChildren();
     if(!recent.length)panel.textContent='还没有使用记录';
-    for(const id of recent.slice(0,10)){const button=document.createElement('button');button.className='recent-menu-item';button.dataset.open=id;button.textContent=cards.get(id).querySelector('h3').textContent;panel.append(button)}
-    $('#recentMenuButton').textContent=`最近使用${recent.length?' '+Math.min(recent.length,10):''}`;
+    for(const id of recent.slice(0,10)){
+      const card=cards.get(id), button=document.createElement('button');
+      button.className='recent-menu-item';
+      button.dataset.open=id;
+      button.innerHTML='<span class="recent-menu-icon"></span><span><b></b><small></small></span>';
+      button.firstChild.textContent=card.querySelector('.tool-icon').textContent;
+      button.querySelector('b').textContent=card.querySelector('h3').textContent;
+      button.querySelector('small').textContent=card.querySelector('.ux-card-category').textContent;
+      panel.append(button);
+    }
+    $('#recentMenuButton').innerHTML='最近使用'+(recent.length?' <span>'+Math.min(recent.length,10)+'</span>':'');
+  }
+  function toggleFavorite(id){
+    if(!cards.has(id))return;
+    const ids=list('favorites'), remove=ids.includes(id);
+    set('favorites',remove?ids.filter(x=>x!==id):[id,...ids]);
+    saved();
+    if(window.renderSuriaTool)toast(remove?'已取消收藏':'已收藏');
+  }
+  function recordUsage(id){
+    const value=get('usage',{});
+    const usage=value&&typeof value==='object'&&!Array.isArray(value)?value:{};
+    usage[id]={count:(Number(usage[id]?.count)||0)+1,last:Date.now()};
+    set('usage',usage);
+    set('recent',[id,...list('recent').filter(x=>x!==id)].slice(0,20));
+    saved();
   }
   function search(){
-    const query=$('#search').value.trim().toLowerCase();let count=0;
-    all.forEach(card=>{card.hidden=!card.dataset.search.includes(query);if(!card.hidden)count++});
-    document.querySelectorAll('#allTools .category').forEach(group=>{const count=group.querySelectorAll('.tool-card:not([hidden])').length;group.hidden=!count;group.querySelector('.category-title span').textContent=count});
-    $('#resultText').textContent=count?`找到 ${count} 个工具`:'没有找到相关工具。';saved();
+    const query=input.value.trim().toLowerCase();
+    let count=0;
+    $('.ux-search-clear').classList.toggle('show',!!input.value);
+    for(const card of cards.values()){
+      card.hidden=!card.dataset.search.includes(query);
+      if(!card.hidden)count++;
+    }
+    document.querySelectorAll('#allTools .category').forEach(group=>{
+      const visible=group.querySelectorAll('.tool-card:not([hidden])').length;
+      group.hidden=!visible;
+      group.querySelector('.category-title span').textContent=visible;
+    });
+    $('#resultText').textContent=count?'找到 '+count+' 个工具':'没有找到相关工具。';
+    saved();
   }
-  function home(){ $('#homeView').classList.remove('hidden');$('#toolView').classList.add('hidden');$('#search').value='';search() }
-  let runtime,stylesheet,loading=false;
-  function load(tag,url){return new Promise((resolve,reject)=>{const el=document.createElement(tag);if(tag==='script'){el.src=url;el.async=true}else{el.rel='stylesheet';el.href=url}el.onload=resolve;el.onerror=()=>{el.remove();reject(new Error('加载失败，请检查网络后重试'))};document.head.append(el)})}
-  async function open(id,push=true){
-    if(!cards.has(id))return home();
-    if(push)history.pushState({},'',`?tool=${encodeURIComponent(id)}`);
-    $('#homeView').classList.add('hidden');$('#toolView').classList.remove('hidden');$('#sidebar').classList.remove('open');
-    $('#toolTitle').textContent=cards.get(id).querySelector('h3').textContent;
-    $('#toolBody').textContent='正在加载工具…';$('#toolBody').setAttribute('aria-busy','true');
-    if(loading)return;
-    loading=true;
+
+  let runtime,stylesheet;
+  function load(tag,url){
+    return new Promise((resolve,reject)=>{
+      const el=document.createElement(tag);
+      if(tag==='script'){el.src=url;el.async=true}
+      else {el.rel='stylesheet';el.href=url}
+      el.onload=resolve;
+      el.onerror=()=>{el.remove();reject(new Error('加载失败，请检查网络后重试'))};
+      document.head.append(el);
+    });
+  }
+  function freshBody(){
+    const previous=$('#toolBody'), root=document.createElement('div');
+    previous.dispatchEvent(new Event('dispose'));
+    root.id='toolBody';
+    previous.replaceWith(root);
+    return root;
+  }
+  function render(){
+    window.renderSuriaTool(current,freshBody(),render);
+  }
+  async function route(){
+    const id=new URLSearchParams(location.search).get('tool');
+    const card=cards.get(id);
+    current=card?id:null;
+    showMenu(false);
+    $('#sidebar').classList.remove('open');
+    $('#homeView').classList.toggle('hidden',!!card);
+    $('#toolView').classList.toggle('hidden',!card);
+    const root=freshBody();
+    scrollTo(0,0);
+    if(!card){input.value='';search();return}
+    $('#toolTitle').textContent=card.querySelector('h3').textContent;
+    $('#toolDescription').textContent=card.querySelector('p').textContent;
+    $('#toolCategory').textContent=card.querySelector('.ux-card-category').textContent;
+    $('#favoriteBtn').disabled=true;
+    root.textContent='正在加载工具…';
+    root.setAttribute('aria-busy','true');
     try{
       stylesheet ||= load('link','__TOOLS_CSS__').catch(error=>{stylesheet=null;throw error});
       runtime ||= load('script','__RUNTIME__').catch(error=>{runtime=null;throw error});
       await Promise.all([stylesheet,runtime]);
-      events.abort();clearTimeout(notify.timer);$('#recentMenuPanel').style.display='none';
-      $('#toolBody').removeAttribute('aria-busy');
-      window.startSuriaTools();
+      if(!root.isConnected)return;
+      root.removeAttribute('aria-busy');
+      $('#favoriteBtn').disabled=false;
+      recordUsage(id);
+      window.renderSuriaTool(id,root,render);
     }catch(error){
-      loading=false;$('#toolBody').removeAttribute('aria-busy');
+      if(!root.isConnected)return;
+      root.removeAttribute('aria-busy');
       const message=document.createElement('p');message.textContent=error.message;
-      const retry=document.createElement('button');retry.className='primary';retry.textContent='重新加载';retry.onclick=()=>open(new URLSearchParams(location.search).get('tool'),false);
-      $('#toolBody').replaceChildren(message,retry);
+      const retry=document.createElement('button');retry.className='primary';retry.textContent='重新加载';retry.onclick=route;
+      root.replaceChildren(message,retry);
     }
   }
-  on(document,'click',event=>{
+  function navigate(id){
+    history.pushState({},'',id?'?tool='+encodeURIComponent(id):location.pathname);
+    route();
+  }
+  let closeTimer;
+  function showMenu(show){
+    clearTimeout(closeTimer);
+    menu.classList.toggle('open',show);
+    $('#recentMenuButton').setAttribute('aria-expanded',String(show));
+  }
+  menu.onmouseenter=()=>showMenu(true);
+  menu.onmouseleave=()=>{closeTimer=setTimeout(()=>showMenu(false),90)};
+  menu.onfocusout=event=>{if(!menu.contains(event.relatedTarget))showMenu(false)};
+  $('#recentMenuButton').onclick=event=>showMenu(event.detail>0&&menu.matches(':hover')||!menu.classList.contains('open'));
+  document.addEventListener('click',event=>{
+    if(!menu.contains(event.target))showMenu(false);
     const star=event.target.closest('[data-star]');
-    if(star){event.preventDefault();const id=star.dataset.star,ids=list('favorites');set('favorites',ids.includes(id)?ids.filter(x=>x!==id):[id,...ids]);saved();return}
+    if(star){event.preventDefault();toggleFavorite(star.dataset.star);return}
     const link=event.target.closest('.tool-link'),recent=event.target.closest('[data-open]');
     if(link&&(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||event.button!==0))return;
-    if(link||recent){event.preventDefault();open(recent?recent.dataset.open:link.closest('[data-id]').dataset.id);return}
-    if(!event.target.closest('#recentMenu'))$('#recentMenuPanel').style.display='none';
+    if(link||recent){event.preventDefault();navigate(recent?recent.dataset.open:link.closest('[data-id]').dataset.id)}
   });
-  on($('#search'),'input',search);
-  on($('#menuBtn'),'click',()=>$('#sidebar').classList.toggle('open'));
-  on($('#themeBtn'),'click',()=>{set('theme',document.body.classList.contains('dark')?'light':'dark');theme()});
-  on($('#resetBtn'),'click',()=>{if(confirm('清除收藏、常用记录、工作台和主题设置？')){try{['favorites','recent','usage','workspaces','theme'].forEach(key=>localStorage.removeItem(key))}catch{}theme();saved()}});
-  const go=()=>{history.pushState({},'',location.pathname);home();scrollTo(0,0)};
-  document.querySelectorAll('[data-home],#backBtn').forEach(button=>on(button,'click',go));
-  on($('#nav'),'click',event=>{const button=event.target.closest('[data-scroll]');if(!button)return;go();$('#sidebar').classList.remove('open');document.getElementById(button.dataset.scroll)?.scrollIntoView({behavior:'smooth'});document.querySelectorAll('#nav button').forEach(el=>el.classList.toggle('active',el===button))});
-  on($('#recentMenuButton'),'click',()=>{const panel=$('#recentMenuPanel'),show=panel.style.display!=='block';panel.style.display=show?'block':'none';$('#recentMenuButton').setAttribute('aria-expanded',String(show))});
-  on($('#installBtn'),'click',()=>notify('请使用浏览器菜单中的“安装应用”或“添加到主屏幕”'));
-  on(document,'keydown',event=>{if(event.key==='/'&&!/input|textarea|select/i.test(event.target.tagName)&&!event.target.isContentEditable){event.preventDefault();$('#search').focus()}if(event.key==='Escape'){$('#sidebar').classList.remove('open');$('#recentMenuPanel').style.display='none'}});
-  const route=()=>{const id=new URLSearchParams(location.search).get('tool');id&&cards.has(id)?open(id,false):home()};
-  on(window,'popstate',route);on(window,'storage',()=>{theme();saved()});
-  theme();saved();route();
+  $('#favoriteBtn').onclick=()=>toggleFavorite(current);
+  input.oninput=event=>{if(!event.isComposing)search()};
+  input.oncompositionend=search;
+  $('.ux-search-clear').onclick=()=>{input.value='';search();input.focus()};
+  $('#menuBtn').onclick=()=>$('#sidebar').classList.toggle('open');
+  $('#themeBtn').onclick=()=>{set('theme',document.body.classList.contains('dark')?'light':'dark');theme()};
+  $('#resetBtn').onclick=()=>{
+    if(confirm('清除收藏、常用记录、工作台和主题设置？')){
+      try{['favorites','recent','usage','workspaces','theme'].forEach(key=>localStorage.removeItem(key))}catch{}
+      theme();saved();
+    }
+  };
+  document.querySelectorAll('[data-home],#backBtn').forEach(button=>button.onclick=()=>navigate());
+  const active=id=>document.querySelectorAll('#nav button').forEach(el=>el.classList.toggle('active',el.dataset.scroll===id));
+  $('#nav').onclick=event=>{
+    const button=event.target.closest('[data-scroll]');
+    if(!button)return;
+    navigate();
+    document.getElementById(button.dataset.scroll)?.scrollIntoView({behavior:'smooth'});
+    active(button.dataset.scroll);
+  };
+  addEventListener('scroll',()=>{
+    if(current)return;
+    const top=$('.topbar').getBoundingClientRect().bottom+56;
+    let id='';
+    for(const group of document.querySelectorAll('#allTools .category:not([hidden])')){
+      if(group.getBoundingClientRect().top>top)break;
+      id=group.id;
+    }
+    active(id);
+  },{passive:true});
+  let installPrompt;
+  addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event});
+  $('#installBtn').onclick=async()=>{
+    if(installPrompt){
+      try{await installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;return}
+      catch{installPrompt=null}
+    }
+    toast('请使用浏览器菜单中的“安装应用”或“添加到主屏幕”');
+  };
+  document.addEventListener('keydown',event=>{
+    if(event.isComposing||event.keyCode===229)return;
+    if(event.key==='/'&&!/input|textarea|select/i.test(event.target.tagName)&&!event.target.isContentEditable){event.preventDefault();input.focus()}
+    if(event.key==='Escape'){$('#sidebar').classList.remove('open');showMenu(false)}
+  });
+  addEventListener('popstate',route);
+  addEventListener('storage',()=>{theme();saved()});
+  theme();route();
 })();

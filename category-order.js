@@ -131,32 +131,4 @@
     return originalToolOrder.get(a)-originalToolOrder.get(b);
   });
 
-  const categoryName=button=>button.textContent.replace(/^[\s•·◷]+/,'').trim();
-
-  function reorderCategoryNav(){
-    const nav=document.querySelector('#nav');
-    if(!nav)return;
-    const buttons=[...nav.querySelectorAll('button[data-anchor]')];
-    const recent=buttons.find(button=>button.dataset.anchor==='recent');
-    const categories=buttons.filter(button=>button!==recent);
-    const originalOrder=new Map(categories.map((button,index)=>[button,index]));
-
-    categories.sort((a,b)=>{
-      const diff=categoryRank(categoryName(a))-categoryRank(categoryName(b));
-      return diff||originalOrder.get(a)-originalOrder.get(b);
-    });
-
-    if(recent)nav.appendChild(recent);
-    categories.forEach(button=>nav.appendChild(button));
-  }
-
-  const previousRenderNav=renderNav;
-  renderNav=function(){
-    previousRenderNav();
-    reorderCategoryNav();
-  };
-
-  if(document.readyState==='loading'){
-    document.addEventListener('DOMContentLoaded',reorderCategoryNav,{once:true});
-  }else reorderCategoryNav();
 })();

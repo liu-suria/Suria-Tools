@@ -1,9 +1,6 @@
 /* final.js */
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-const storage={get:(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch{return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
-const state={current:null,editingWorkspace:null,selectedTools:[]};
 const esc=s=>String(s).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
-const toast=s=>{const el=$('#toast');el.textContent=s;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),1700)};
 const copy=async s=>{try{await navigator.clipboard.writeText(s);toast('已复制')}catch{toast('复制失败')}};
 const download=(name,blob)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 const readImage=(file,cb)=>{if(!file)return;const url=URL.createObjectURL(file),img=new Image();const cleanup=()=>URL.revokeObjectURL(url);img.onload=()=>{cleanup();cb(img)};img.onerror=cleanup;img.src=url};
@@ -14,38 +11,6 @@ const tools=[
 T('qr','文本工具','▦','二维码生成','文字、网址生成二维码','qr code 二维码',qrTool),T('qr-read','文本工具','⌗','二维码识别','从图片读取二维码内容','扫码 qr reader',qrReadTool),T('json','开发工具','{}','JSON 格式化','格式化、压缩和校验 JSON','beautify minify',jsonTool),T('yaml-json','开发工具','Y','YAML / JSON','YAML 与 JSON 双向转换','yaml json convert',yamlTool),T('xml','开发工具','<>','XML 格式化','格式化 XML 文本','xml format',xmlTool),T('sql','开发工具','SQL','SQL 格式化','基础 SQL 排版与压缩','sql formatter',sqlTool),T('base64','编码工具','B64','Base64 编解码','文本与 Base64 双向转换','encode decode',base64Tool),T('url','编码工具','%','URL 编解码','URL 参数编码和解码','url encode decode',urlTool),T('unicode','编码工具','U+','Unicode 转换','中文与 Unicode 转义互转','unicode escape',unicodeTool),T('html-entity','编码工具','&;','HTML 实体转换','HTML 实体编码和解码','html entity',htmlEntityTool),T('jwt','开发工具','JWT','JWT 解析','本地解析 Header 与 Payload','token decode',jwtTool),T('uuid','开发工具','#','UUID 生成','批量生成 UUID v4','guid random',uuidTool),T('hash','开发工具','⌁','SHA 哈希','生成 SHA-1、256、512','digest hash',hashTool),T('hmac','开发工具','H','HMAC 生成','使用密钥生成 HMAC','hmac crypto',hmacTool),T('password','开发工具','✦','随机密码','生成高强度随机密码','password generator',passwordTool),T('regex','开发工具','.*','正则测试','实时测试正则表达式','regexp tester',regexTool),T('diff','开发工具','≠','文本 Diff','逐行比较两段文本','compare diff',diffTool),T('curl-fetch','开发工具','↗','Curl 转 Fetch','将常见 Curl 转换为 Fetch','curl javascript',curlFetchTool),T('url-parser','网络工具','⛓','URL 解析','拆解 URL 各组成部分','url parser',urlParserTool),T('ua','网络工具','UA','User-Agent','查看当前浏览器 User-Agent','browser ua',uaTool),T('timestamp','时间工具','◷','时间戳转换','时间戳与日期时间互转','unix timestamp',timestampTool),T('cron','时间工具','⏱','Cron 生成器','生成常用 Cron 表达式','schedule cron',cronTool),T('date-calc','时间工具','▣','日期计算','计算两个日期相差天数','days date',dateCalcTool),T('age','时间工具','🎂','年龄计算','计算年龄与已生活天数','birthday age',ageTool),T('countdown','时间工具','⌛','倒计时','计算距离目标日期的时间','countdown timer',countdownTool),T('workday','时间工具','工','工作日计算','统计周一至周五工作日','weekday business',workdayTool),T('markdown','文本工具','M↓','Markdown 预览','实时渲染 Markdown','md html',markdownTool),T('text-stats','文本工具','字','字数统计','统计字符、字数、行数','word count',textStatsTool),T('case','文本工具','Aa','大小写转换','英文大小写与标题格式','uppercase lowercase',caseTool),T('dedupe','文本工具','≡','文本去重','按行去重并保留顺序','remove duplicate',dedupeTool),T('sort-lines','文本工具','↕','文本排序','按行升序、降序排序','sort lines',sortLinesTool),T('line-number','文本工具','№','添加行号','为每一行添加编号','line number',lineNumberTool),T('image-convert','图片工具','↻','图片格式转换','转换 JPG、PNG、WebP','image convert',imageConvertTool),T('image-resize','图片工具','↔','图片尺寸调整','按宽高缩放图片','resize scale',imageResizeTool),T('image-watermark','图片工具','印','图片加水印','添加文字水印并导出','watermark',imageWatermarkTool),T('image-rotate','图片工具','⟳','图片旋转翻转','旋转或镜像图片','rotate flip',imageRotateTool),T('svg-png','图片工具','SVG','SVG 转 PNG','将 SVG 文本渲染为 PNG','svg png',svgPngTool),T('nine-grid','图片工具','九','九宫格切图','将图片切成 9 张方格图','grid crop',nineGridTool),T('color','设计工具','◉','颜色转换','HEX、RGB、HSL 互转','color hex rgb hsl',colorTool),T('gradient','设计工具','▰','渐变生成器','生成 CSS 线性渐变','css gradient',gradientTool),T('shadow','设计工具','▱','阴影生成器','可视化生成 box-shadow','css shadow',shadowTool),T('radius','设计工具','◜','圆角生成器','生成 border-radius','css radius',radiusTool)
 ];
 const categories=['首页',...new Set(tools.map(t=>t.cat))];
-const defaults=[{id:'image',name:'图片处理',icon:'🖼',tools:['image-resize','image-watermark','image-convert']},{id:'dev',name:'开发调试',icon:'💻',tools:['json','yaml-json','jwt','hash','regex']},{id:'time',name:'时间效率',icon:'⏰',tools:['timestamp','cron','date-calc','workday']}];
-function getWorkspaces(){const v=storage.get('workspaces',null);if(Array.isArray(v))return v;storage.set('workspaces',defaults);return structuredClone(defaults)}
-function init(){document.title='Suria Tools';$('#toolCount').textContent=tools.length;renderNav();renderHome();bind();applyTheme();route()}
-function bind(){$('#search').oninput=e=>renderAll(e.target.value);$('#menuBtn').onclick=()=>$('#sidebar').classList.toggle('open');$$('[data-home]').forEach(b=>b.onclick=goHome);$('#backBtn').onclick=goHome;$('#themeBtn').onclick=toggleTheme;$('#resetBtn').onclick=()=>{if(confirm('清除收藏、常用记录、工作台和主题设置？')){['favorites','recent','usage','workspaces','theme'].forEach(k=>localStorage.removeItem(k));location.reload()}};$('#newWorkspace').onclick=()=>openWorkspaceEditor();$('#favoriteBtn').onclick=()=>toggleFavorite(state.current);$('#addWorkspaceBtn').onclick=addCurrentToWorkspace;document.addEventListener('keydown',e=>{if(e.key==='/'&&!/input|textarea/i.test(e.target.tagName)){e.preventDefault();$('#search').focus()}if(e.key==='Escape')closeModal()});window.onpopstate=route}
-function renderNav(){$('#nav').innerHTML=categories.map((c,i)=>`<button data-cat="${esc(c)}" class="${i===0?'active':''}">${i===0?'⌂':'•'} ${esc(c)}</button>`).join('');$('#nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;$$('#nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');goHome();const c=b.dataset.cat;$('#search').value=c==='首页'?'':c;renderAll($('#search').value);$('#sidebar').classList.remove('open')}}
-function renderHome(){renderWorkspaces();renderSaved();renderAll($('#search').value||'')}
-function card(t){const on=storage.get('favorites',[]).includes(t.id);return `<article class="tool-card" data-id="${t.id}"><button class="star ${on?'on':''}" data-star="${t.id}">${on?'★':'☆'}</button><div class="tool-icon">${t.icon}</div><h3>${esc(t.name)}</h3><p>${esc(t.desc)}</p></article>`}
-function bindCards(root=document){root.querySelectorAll('.tool-card').forEach(c=>c.onclick=e=>{if(e.target.dataset.star){e.stopPropagation();toggleFavorite(e.target.dataset.star);return}openTool(c.dataset.id)})}
-function renderAll(q=''){const term=q.trim().toLowerCase();const list=tools.filter(t=>!term||`${t.name} ${t.desc} ${t.cat} ${t.keys}`.toLowerCase().includes(term));$('#resultText').textContent=`找到 ${list.length} 个工具`;$('#allTools').innerHTML=[...new Set(list.map(t=>t.cat))].map(cat=>`<div class="category"><div class="category-title"><h3>${cat}</h3><span>${list.filter(t=>t.cat===cat).length}</span></div><div class="tool-grid">${list.filter(t=>t.cat===cat).map(card).join('')}</div></div>`).join('')||'<div class="empty">没有找到相关工具。</div>';bindCards($('#allTools'))}
-function renderSaved(){const fav=storage.get('favorites',[]).map(id=>tools.find(t=>t.id===id)).filter(Boolean),recent=storage.get('recent',[]).map(id=>tools.find(t=>t.id===id)).filter(Boolean),common=getCommon();$('#favorites').innerHTML=fav.length?fav.map(card).join(''):'<div class="empty">点击工具卡片右上角的 ☆ 添加收藏。</div>';$('#recent').innerHTML=recent.length?recent.slice(0,8).map(card).join(''):'<div class="empty">使用过的工具会显示在这里。</div>';$('#common').innerHTML=common.length?common.map(card).join(''):'<div class="empty">使用几次工具后，这里会自动形成你的常用列表。</div>';bindCards($('#favorites'));bindCards($('#recent'));bindCards($('#common'))}
-function recordUsage(id){const usage=storage.get('usage',{}),old=usage[id]||{};usage[id]={count:(old.count||0)+1,last:Date.now()};storage.set('usage',usage);let recent=storage.get('recent',[]).filter(x=>x!==id);storage.set('recent',[id,...recent].slice(0,20))}
-function getCommon(){const usage=storage.get('usage',{}),fav=new Set(storage.get('favorites',[])),now=Date.now();return tools.filter(t=>usage[t.id]).map(t=>{const u=usage[t.id];const age=(now-u.last)/86400000;return{t,score:Math.log2(u.count+1)*20+Math.max(0,30-age)+(fav.has(t.id)?25:0)}}).sort((a,b)=>b.score-a.score).slice(0,8).map(x=>x.t)}
-function toggleFavorite(id){let a=storage.get('favorites',[]);a=a.includes(id)?a.filter(x=>x!==id):[id,...a];storage.set('favorites',a);renderSaved();renderAll($('#search').value);updateToolButtons();toast(a.includes(id)?'已收藏':'已取消收藏')}
-function openTool(id){history.pushState({},'',`?tool=${id}`);showTool(id)}
-function route(){const id=new URLSearchParams(location.search).get('tool');tools.some(t=>t.id===id)?showTool(id):showHome()}
-function goHome(){history.pushState({},'',location.pathname);showHome()}
-function showHome(){$('#homeView').classList.remove('hidden');$('#toolView').classList.add('hidden');state.current=null;renderSaved();scrollTo(0,0)}
-function showTool(id){const t=tools.find(x=>x.id===id);if(!t)return showHome();state.current=id;recordUsage(id);$('#homeView').classList.add('hidden');$('#toolView').classList.remove('hidden');$('#toolCategory').textContent=t.cat;$('#toolTitle').textContent=t.name;$('#toolDescription').textContent=t.desc;$('#toolBody').innerHTML='';t.render($('#toolBody'));updateToolButtons();scrollTo(0,0)}
-function updateToolButtons(){if(!state.current)return;$('#favoriteBtn').textContent=storage.get('favorites',[]).includes(state.current)?'★ 已收藏':'☆ 收藏'}
-function applyTheme(){document.body.classList.toggle('dark',storage.get('theme','light')==='dark');$('#themeBtn').textContent=document.body.classList.contains('dark')?'☀️ 浅色模式':'🌙 深色模式'}
-function toggleTheme(){storage.set('theme',document.body.classList.contains('dark')?'light':'dark');applyTheme()}
-function renderWorkspaces(){const list=getWorkspaces();$('#workspaceList').innerHTML=list.length?list.map(w=>`<article class="workspace-card" data-ws="${w.id}"><div class="workspace-top"><div class="workspace-name"><span>${w.icon||'🧰'}</span><h3>${esc(w.name)}</h3></div><button class="ghost" data-edit="${w.id}">⋯</button></div><div class="workspace-flow">${w.tools.map(id=>tools.find(t=>t.id===id)).filter(Boolean).map((t,i,a)=>`<button class="flow-tool" data-tool="${t.id}">${t.icon} ${esc(t.name)}</button>${i<a.length-1?'<span class="flow-arrow">→</span>':''}`).join('')||'<span class="empty">暂无工具</span>'}</div></article>`).join(''):'<div class="empty">暂无工作台。</div>';$$('[data-tool]').forEach(b=>b.onclick=()=>openTool(b.dataset.tool));$$('[data-edit]').forEach(b=>b.onclick=()=>openWorkspaceEditor(b.dataset.edit))}
-function openWorkspaceEditor(id){state.editingWorkspace=id||null;const w=id?getWorkspaces().find(x=>x.id===id):null;state.selectedTools=w?[...w.tools]:[];showModal(renderWorkspaceModal(w))}
-function renderWorkspaceModal(w){return `<div class="modal-card"><div class="modal-head"><h3>${w?'编辑':'新建'}工作台</h3><button class="ghost" data-close>×</button></div><div class="modal-body"><label>名称</label><input id="wsName" maxlength="20" value="${esc(w?.name||'')}"><label>图标</label><input id="wsIcon" maxlength="4" value="${esc(w?.icon||'🧰')}"><label>已选工具</label><div id="selectedTools" class="selected-list"></div><label>添加工具</label><div id="toolChoices"></div></div><div class="modal-foot"><div>${w?'<button id="deleteWs" class="danger">删除</button>':''}</div><div class="actions"><button class="secondary" data-close>取消</button><button id="saveWs" class="primary">保存</button></div></div></div>`}
-function showModal(html){$('#workspaceModal').innerHTML=html;$('#overlay').classList.remove('hidden');$('#workspaceModal').classList.remove('hidden');bindWorkspaceModal()}
-function closeModal(){$('#overlay').classList.add('hidden');$('#workspaceModal').classList.add('hidden')}
-function bindWorkspaceModal(){renderWorkspaceChoices();$$('[data-close]').forEach(b=>b.onclick=closeModal);$('#overlay').onclick=closeModal;$('#saveWs').onclick=saveWorkspace;if($('#deleteWs'))$('#deleteWs').onclick=deleteWorkspace}
-function renderWorkspaceChoices(){const selected=$('#selectedTools'),choices=$('#toolChoices');selected.innerHTML=state.selectedTools.length?state.selectedTools.map((id,i)=>{const t=tools.find(x=>x.id===id);return t?`<div class="selected-row"><span>${t.icon} ${esc(t.name)}</span><div><button class="secondary" data-up="${i}">↑</button><button class="secondary" data-down="${i}">↓</button><button class="secondary" data-remove="${i}">移除</button></div></div>`:''}).join(''):'<div class="empty">暂未选择工具</div>';choices.innerHTML=[...new Set(tools.map(t=>t.cat))].map(cat=>`<div class="choice-group"><b>${cat}</b><div class="choice-wrap">${tools.filter(t=>t.cat===cat&&!state.selectedTools.includes(t.id)).map(t=>`<button class="secondary" data-add="${t.id}">${t.icon} ${esc(t.name)}</button>`).join('')}</div></div>`).join('');$$('[data-add]').forEach(b=>b.onclick=()=>{state.selectedTools.push(b.dataset.add);renderWorkspaceChoices()});$$('[data-remove]').forEach(b=>b.onclick=()=>{state.selectedTools.splice(+b.dataset.remove,1);renderWorkspaceChoices()});$$('[data-up]').forEach(b=>b.onclick=()=>moveTool(+b.dataset.up,-1));$$('[data-down]').forEach(b=>b.onclick=()=>moveTool(+b.dataset.down,1))}
-function moveTool(i,d){const n=i+d;if(n<0||n>=state.selectedTools.length)return;[state.selectedTools[i],state.selectedTools[n]]=[state.selectedTools[n],state.selectedTools[i]];renderWorkspaceChoices()}
-function saveWorkspace(){const name=$('#wsName').value.trim();if(!name)return toast('请输入名称');let list=getWorkspaces();const data={id:state.editingWorkspace||`ws-${Date.now()}`,name,icon:$('#wsIcon').value.trim()||'🧰',tools:[...new Set(state.selectedTools)]};list=state.editingWorkspace?list.map(x=>x.id===state.editingWorkspace?data:x):[data,...list];storage.set('workspaces',list);closeModal();renderWorkspaces();toast('工作台已保存')}
-function deleteWorkspace(){storage.set('workspaces',getWorkspaces().filter(x=>x.id!==state.editingWorkspace));closeModal();renderWorkspaces();toast('工作台已删除')}
-function addCurrentToWorkspace(){const list=getWorkspaces();if(!list.length)return openWorkspaceEditor();showModal(`<div class="modal-card"><div class="modal-head"><h3>加入工作台</h3><button class="ghost" data-close>×</button></div><div class="modal-body"><div class="choice-wrap">${list.map(w=>`<button class="secondary" data-pick="${w.id}">${w.icon} ${esc(w.name)}</button>`).join('')}</div></div></div>`);$$('[data-close]').forEach(b=>b.onclick=closeModal);$('#overlay').onclick=closeModal;$$('[data-pick]').forEach(b=>b.onclick=()=>{const all=getWorkspaces(),w=all.find(x=>x.id===b.dataset.pick);if(!w.tools.includes(state.current))w.tools.push(state.current);storage.set('workspaces',all);closeModal();renderWorkspaces();toast('已加入工作台')})}
 function textButtons(el,fn1,fn2){el.innerHTML=panel();$('#controls').innerHTML=`<button class="primary" id="a">${fn1[0]}</button><button class="secondary" id="b">${fn2[0]}</button>`;$('#a').onclick=()=>runText(fn1[1]);$('#b').onclick=()=>runText(fn2[1]);function runText(fn){try{$('#output').textContent=fn($('#input').value)}catch(e){$('#output').textContent='处理失败：'+e.message}}}
 function qrTool(el){el.innerHTML=`<div class="form-grid"><div class="panel"><label>二维码内容</label><textarea id="qrText">https://example.com</textarea><label>尺寸</label><select id="qrSize"><option>256</option><option>512</option><option>1024</option></select><div class="actions"><button id="go" class="primary">生成</button></div></div><div class="panel" style="text-align:center"><canvas id="qrCanvas" class="preview"></canvas><div class="actions"><button id="dl" class="secondary">下载 PNG</button></div></div></div>`;const go=()=>QRCode.toCanvas($('#qrCanvas'),$('#qrText').value,{width:+$('#qrSize').value,margin:2});$('#go').onclick=go;$('#dl').onclick=()=>$('#qrCanvas').toBlob(b=>download('qrcode.png',b));go()}
 function qrReadTool(el){el.innerHTML=`<div class="drop"><input type="file" id="file" accept="image/*"><p>选择包含二维码的图片</p></div><div class="panel" style="margin-top:16px"><div id="output" class="output">等待上传</div></div>`;$('#file').onchange=e=>readImage(e.target.files[0],img=>{const c=document.createElement('canvas'),x=c.getContext('2d');c.width=img.width;c.height=img.height;x.drawImage(img,0,0);const d=x.getImageData(0,0,c.width,c.height),r=jsQR(d.data,c.width,c.height);$('#output').textContent=r?r.data:'未识别到二维码'})}
@@ -90,8 +55,7 @@ function colorTool(el){el.innerHTML=`<div class="panel"><label>HEX</label><input
 function gradientTool(el){el.innerHTML=`<div class="panel"><label>颜色 1</label><input id="a" type="color" value="#ff6f91"><label>颜色 2</label><input id="b" type="color" value="#7568ff"><label>角度</label><input id="deg" type="range" min="0" max="360" value="135"><div id="preview" style="height:150px;border-radius:16px;margin-top:14px"></div><div id="output" class="output"></div></div>`;const r=()=>{const s=`linear-gradient(${$('#deg').value}deg, ${$('#a').value}, ${$('#b').value})`;$('#preview').style.background=s;$('#output').textContent=`background: ${s};`};['a','b','deg'].forEach(id=>$(`#${id}`).oninput=r);r()}
 function shadowTool(el){el.innerHTML=`<div class="panel"><label>水平</label><input id="x" type="range" min="-30" max="30" value="0"><label>垂直</label><input id="y" type="range" min="-30" max="30" value="12"><label>模糊</label><input id="blur" type="range" min="0" max="80" value="35"><div id="preview" style="height:150px;background:var(--panel);border-radius:18px;margin:30px"></div><div id="output" class="output"></div></div>`;const r=()=>{const s=`${$('#x').value}px ${$('#y').value}px ${$('#blur').value}px rgba(0,0,0,.22)`;$('#preview').style.boxShadow=s;$('#output').textContent=`box-shadow: ${s};`};['x','y','blur'].forEach(id=>$(`#${id}`).oninput=r);r()}
 function radiusTool(el){el.innerHTML=`<div class="panel"><label>圆角</label><input id="r" type="range" min="0" max="100" value="24"><div id="preview" style="height:150px;background:linear-gradient(135deg,#ff6f91,#7568ff);margin-top:20px"></div><div id="output" class="output"></div></div>`;const r=()=>{$('#preview').style.borderRadius=$('#r').value+'px';$('#output').textContent=`border-radius: ${$('#r').value}px;`};$('#r').oninput=r;r()}
-let installPrompt;addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('#installBtn').classList.remove('hidden')});$('#installBtn').onclick=async()=>{if(!installPrompt)return;installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;$('#installBtn').classList.add('hidden')};
-window.startSuriaTools=()=>{init();document.dispatchEvent(new Event('suria:ready'))};
+
 ;
 /* tools-extra.js */
 /* Suria Tools 扩展模块：新增工具只需在此注册，无需修改核心。 */
@@ -210,350 +174,10 @@ function extraToken(el){el.innerHTML=panel('文本','估算结果');$('#input').
     root.querySelector('#downloadAllIcons').onclick=()=>outputs.forEach((o,i)=>setTimeout(()=>download(o.name,o.blob),i*160));
   }
 
-  function enhanceHome(){
-    const hero=document.querySelector('.hero');if(hero&&!hero.querySelector('.hero-actions'))hero.querySelector('div').insertAdjacentHTML('beforeend','<div class="hero-actions"><button class="secondary" data-open-feature="icon-size-editor">制作图标</button><button class="secondary" data-focus-search>搜索全部工具</button></div>');
-    document.querySelectorAll('[data-open-feature]').forEach(b=>b.onclick=()=>openTool(b.dataset.openFeature));
-    document.querySelectorAll('[data-focus-search]').forEach(b=>b.onclick=()=>{document.querySelector('#search').focus();document.querySelector('#search').scrollIntoView({behavior:'smooth',block:'center'})});
-    const content=document.querySelector('#homeView .content');if(content&&!document.querySelector('#privacyStrip'))content.insertAdjacentHTML('afterbegin','<section id="privacyStrip" class="privacy-strip"><span>🔒</span><div><strong>本地优先处理</strong><p>图片、文本和编码内容优先只在当前浏览器处理，不上传业务数据。</p></div><span>无需登录 · 无服务端存储</span></section>');
-  }
-
   const resize=tools.find(t=>t.id==='image-resize');if(resize){resize.name='图片尺寸调整';resize.desc='按宽高、比例缩放并导出图片'}
   if(!tools.some(t=>t.id==='icon-size-editor'))tools.splice(Math.max(0,tools.findIndex(t=>t.id==='image-resize')+1),0,T('icon-size-editor','图片工具','APP','应用图标生成器','生成 favicon、PWA 与 App 常用尺寸图标','icon favicon app pwa resize crop',iconSizeEditor));
-  const oldRenderHome=renderHome;renderHome=function(){oldRenderHome();enhanceHome()};
 })();
-;
-/* home-fix.js */
-(()=>{
-  const applyHomeRules=()=>{
-    document.querySelector('.hero')?.remove();
-    document.querySelector('#privacyStrip')?.remove();
-    const favoriteSection=document.querySelector('#favoriteSection');
-    const favoriteCards=document.querySelectorAll('#favorites .tool-card');
-    if(favoriteSection)favoriteSection.classList.toggle('hidden',favoriteCards.length===0);
-    const content=document.querySelector('#homeView .content');
-    const recent=document.querySelector('#recentSection');
-    const all=document.querySelector('#allToolsSection');
-    if(content&&recent&&all){
-      if(favoriteSection&&!favoriteSection.classList.contains('hidden'))content.insertBefore(favoriteSection,content.firstChild);
-      content.insertBefore(recent,all);
-    }
-  };
-  const previous=renderHome;
-  renderHome=function(){previous();applyHomeRules()};
-  const previousSaved=renderSaved;
-  renderSaved=function(){previousSaved();applyHomeRules()};
-  applyHomeRules();
-})();
-;
-/* navigation-fix.js */
-(()=>{
-  const originalRenderAll=renderAll;
-  const originalRenderSaved=renderSaved;
-  const originalRecordUsage=recordUsage;
-  const originalShowTool=showTool;
-  const originalShowHome=showHome;
 
-  // 工作台功能已下线。保留空实现，兼容旧核心中的函数调用。
-  getWorkspaces=()=>[];
-  renderWorkspaces=()=>{};
-  openWorkspaceEditor=()=>{};
-  renderWorkspaceChoices=()=>{};
-  saveWorkspace=()=>{};
-  deleteWorkspace=()=>{};
-  addCurrentToWorkspace=()=>{};
-  try{localStorage.removeItem('workspaces')}catch{}
-
-  const menu=()=>document.querySelector('#recentMenu');
-  const recentPanel=()=>document.querySelector('#recentMenuPanel');
-  const recentButton=()=>document.querySelector('#recentMenuButton');
-  const categoryNames=()=>[...new Set(tools.map(tool=>tool.cat))];
-  const categoryAnchorId=index=>`tool-category-${index}`;
-
-  function recentTools(){
-    return storage.get('recent',[])
-      .map(id=>tools.find(tool=>tool.id===id))
-      .filter(Boolean)
-      .slice(0,10);
-  }
-
-  function renderRecentMenu(){
-    const list=recentTools();
-    const box=recentPanel();
-    const btn=recentButton();
-    if(!box||!btn)return;
-
-    btn.innerHTML=`最近使用${list.length?` <span>${list.length}</span>`:''}`;
-    box.innerHTML=list.length
-      ?list.map(tool=>`<button type="button" class="recent-menu-item" data-recent-tool="${tool.id}" role="menuitem"><span class="recent-menu-icon">${tool.icon}</span><span><b>${esc(tool.name)}</b><small>${esc(tool.cat)}</small></span></button>`).join('')
-      :'<div class="recent-menu-empty">还没有使用记录</div>';
-  }
-
-  function isHomepage(){
-    const toolId=new URLSearchParams(location.search).get('tool');
-    const query=document.querySelector('#search')?.value.trim()||'';
-    const homeVisible=!document.querySelector('#homeView')?.classList.contains('hidden');
-    return !toolId&&!query&&homeVisible;
-  }
-
-  function positionRecentPanel(){
-    const btn=recentButton();
-    const box=recentPanel();
-    if(!btn||!box)return;
-
-    const rect=btn.getBoundingClientRect();
-    box.style.position='fixed';
-    box.style.zIndex='9999';
-    box.style.top=`${Math.round(rect.bottom+8)}px`;
-
-    if(innerWidth<=840){
-      box.style.left='12px';
-      box.style.right='12px';
-      box.style.width='auto';
-      return;
-    }
-
-    const width=Math.min(320,innerWidth-28);
-    const left=Math.max(14,Math.min(rect.right-width,innerWidth-width-14));
-    box.style.left=`${Math.round(left)}px`;
-    box.style.right='auto';
-    box.style.width=`${width}px`;
-  }
-
-  function syncPageMode(){
-    const homepage=isHomepage();
-    const favoriteSection=document.querySelector('#favoriteSection');
-    const hasFavorites=!!document.querySelector('#favorites .tool-card');
-
-    if(favoriteSection)favoriteSection.classList.toggle('hidden',!homepage||!hasFavorites);
-    document.querySelector('#recentSection')?.classList.add('hidden');
-    document.querySelector('#commonSection')?.classList.add('hidden');
-    document.querySelector('#workspaceSection')?.classList.add('hidden');
-    document.querySelector('#addWorkspaceBtn')?.classList.add('hidden');
-
-    // 最近使用属于固定顶部能力，在首页、分类锚点和工具详情页始终展示。
-    menu()?.classList.remove('hidden');
-  }
-
-  function openRecentMenu(){
-    const recentMenu=menu();
-    const box=recentPanel();
-    if(!recentMenu||!box)return;
-
-    positionRecentPanel();
-    box.style.display='block';
-    recentMenu.classList.add('open');
-    recentButton()?.setAttribute('aria-expanded','true');
-  }
-
-  function closeRecentMenu(){
-    const recentMenu=menu();
-    const box=recentPanel();
-    recentMenu?.classList.remove('open');
-    if(box)box.style.display='none';
-    recentButton()?.setAttribute('aria-expanded','false');
-  }
-
-  function toggleRecentMenu(){
-    const recentMenu=menu();
-    if(!recentMenu)return;
-    recentMenu.classList.contains('open')?closeRecentMenu():openRecentMenu();
-  }
-
-  function bindRecentMenu(){
-    const recentMenu=menu();
-    const btn=recentButton();
-    const box=recentPanel();
-    if(!recentMenu||!btn||!box||recentMenu.dataset.bound)return;
-
-    recentMenu.dataset.bound='1';
-    box.style.display='none';
-    let closeTimer=0;
-
-    const cancelClose=()=>clearTimeout(closeTimer);
-    const delayedClose=()=>{
-      clearTimeout(closeTimer);
-      closeTimer=setTimeout(closeRecentMenu,90);
-    };
-
-    btn.onclick=event=>{
-      event.stopPropagation();
-      toggleRecentMenu();
-    };
-
-    box.onclick=event=>{
-      const item=event.target.closest('[data-recent-tool]');
-      if(!item)return;
-      closeRecentMenu();
-      openTool(item.dataset.recentTool);
-    };
-
-    recentMenu.addEventListener('mouseenter',()=>{cancelClose();openRecentMenu()});
-    recentMenu.addEventListener('mouseleave',delayedClose);
-    box.addEventListener('mouseenter',cancelClose);
-    box.addEventListener('mouseleave',delayedClose);
-    recentMenu.addEventListener('focusin',openRecentMenu);
-    recentMenu.addEventListener('focusout',()=>setTimeout(()=>{
-      if(!recentMenu.contains(document.activeElement))closeRecentMenu();
-    },0));
-
-    document.addEventListener('click',event=>{
-      if(!recentMenu.contains(event.target))closeRecentMenu();
-    });
-
-    addEventListener('resize',()=>{
-      if(recentMenu.classList.contains('open'))positionRecentPanel();
-    },{passive:true});
-
-    addEventListener('scroll',()=>{
-      if(recentMenu.classList.contains('open'))positionRecentPanel();
-    },{passive:true});
-  }
-
-  function bindInstallButton(){
-    const btn=document.querySelector('#installBtn');
-    if(!btn)return;
-
-    btn.classList.remove('hidden');
-    btn.onclick=async()=>{
-      try{
-        if(typeof installPrompt!=='undefined'&&installPrompt){
-          installPrompt.prompt();
-          await installPrompt.userChoice;
-          installPrompt=null;
-          return;
-        }
-      }catch(error){
-        console.warn('安装应用失败',error);
-      }
-      toast('请使用浏览器菜单中的“安装应用”或“添加到主屏幕”');
-    };
-  }
-
-  function markCategoryAnchors(){
-    const names=categoryNames();
-    document.querySelectorAll('#allTools .category').forEach(section=>{
-      const name=section.querySelector('.category-title h3')?.textContent.trim();
-      const index=names.indexOf(name);
-      if(index<0)return;
-      section.id=categoryAnchorId(index);
-      section.dataset.categoryName=name;
-      section.style.scrollMarginTop='calc(var(--suria-topbar-height, 76px) + 18px)';
-    });
-  }
-
-  function setActiveNav(value){
-    document.querySelectorAll('#nav [data-anchor]').forEach(item=>{
-      item.classList.toggle('active',item.dataset.anchor===value);
-    });
-  }
-
-  function returnToAllTools(){
-    history.pushState({},'',location.pathname);
-    const search=document.querySelector('#search');
-    if(search)search.value='';
-    originalShowHome();
-    originalRenderAll('');
-    markCategoryAnchors();
-    syncPageMode();
-  }
-
-  function scrollToCategory(index){
-    returnToAllTools();
-    requestAnimationFrame(()=>requestAnimationFrame(()=>{
-      const target=document.querySelector(`#${categoryAnchorId(index)}`);
-      target?.scrollIntoView({behavior:'smooth',block:'start'});
-      setActiveNav(`category-${index}`);
-      document.querySelector('#sidebar')?.classList.remove('open');
-    }));
-  }
-
-  function renderAnchorNav(){
-    const nav=document.querySelector('#nav');
-    if(!nav)return;
-
-    nav.innerHTML=[
-      '<button type="button" data-anchor="recent">◷ 最近使用</button>',
-      ...categoryNames().map((name,index)=>`<button type="button" data-anchor="category-${index}">• ${esc(name)}</button>`)
-    ].join('');
-
-    nav.onclick=event=>{
-      const item=event.target.closest('[data-anchor]');
-      if(!item)return;
-
-      const anchor=item.dataset.anchor;
-      if(anchor==='recent'){
-        setActiveNav('recent');
-        openRecentMenu();
-        recentButton()?.focus({preventScroll:true});
-        document.querySelector('#sidebar')?.classList.remove('open');
-        return;
-      }
-
-      const index=Number(anchor.replace('category-',''));
-      if(Number.isInteger(index))scrollToCategory(index);
-    };
-  }
-
-  function updateScrollSpy(){
-    if(document.querySelector('#homeView')?.classList.contains('hidden'))return;
-
-    const topOffset=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--suria-topbar-height'))||76;
-    const sections=[...document.querySelectorAll('#allTools .category[id]')];
-    let current=null;
-
-    for(const section of sections){
-      if(section.getBoundingClientRect().top<=topOffset+56)current=section;
-      else break;
-    }
-
-    if(current){
-      const index=categoryNames().indexOf(current.dataset.categoryName);
-      if(index>=0)setActiveNav(`category-${index}`);
-    }
-  }
-
-  renderNav=renderAnchorNav;
-
-  renderSaved=function(){
-    originalRenderSaved();
-    renderRecentMenu();
-    syncPageMode();
-  };
-
-  renderAll=function(query=''){
-    originalRenderAll(query);
-    markCategoryAnchors();
-    syncPageMode();
-  };
-
-  recordUsage=function(id){
-    originalRecordUsage(id);
-    renderRecentMenu();
-  };
-
-  showTool=function(id){
-    originalShowTool(id);
-    syncPageMode();
-  };
-
-  showHome=function(){
-    originalShowHome();
-    markCategoryAnchors();
-    syncPageMode();
-  };
-
-  goHome=function(){
-    returnToAllTools();
-    scrollTo({top:0,behavior:'smooth'});
-    setActiveNav('');
-  };
-
-  addEventListener('scroll',updateScrollSpy,{passive:true});
-  bindRecentMenu();
-  bindInstallButton();
-  renderRecentMenu();
-  syncPageMode();
-})();
 ;
 /* category-order.js */
 (()=>{
@@ -689,107 +313,8 @@ function extraToken(el){el.innerHTML=panel('文本','估算结果');$('#input').
     return originalToolOrder.get(a)-originalToolOrder.get(b);
   });
 
-  const categoryName=button=>button.textContent.replace(/^[\s•·◷]+/,'').trim();
-
-  function reorderCategoryNav(){
-    const nav=document.querySelector('#nav');
-    if(!nav)return;
-    const buttons=[...nav.querySelectorAll('button[data-anchor]')];
-    const recent=buttons.find(button=>button.dataset.anchor==='recent');
-    const categories=buttons.filter(button=>button!==recent);
-    const originalOrder=new Map(categories.map((button,index)=>[button,index]));
-
-    categories.sort((a,b)=>{
-      const diff=categoryRank(categoryName(a))-categoryRank(categoryName(b));
-      return diff||originalOrder.get(a)-originalOrder.get(b);
-    });
-
-    if(recent)nav.appendChild(recent);
-    categories.forEach(button=>nav.appendChild(button));
-  }
-
-  const previousRenderNav=renderNav;
-  renderNav=function(){
-    previousRenderNav();
-    reorderCategoryNav();
-  };
-
-  if(document.readyState==='loading'){
-    document.addEventListener('DOMContentLoaded',reorderCategoryNav,{once:true});
-  }else reorderCategoryNav();
 })();
-;
-/* recent-section.js */
-(()=>{
-  const currentRenderSaved=renderSaved;
-  const currentRenderAll=renderAll;
-  const currentShowHome=showHome;
-  const currentShowTool=showTool;
 
-  const section=()=>document.querySelector('#recentSection');
-
-  function isPlainHome(){
-    const homeVisible=!document.querySelector('#homeView')?.classList.contains('hidden');
-    const toolId=new URLSearchParams(location.search).get('tool');
-    const query=document.querySelector('#search')?.value.trim()||'';
-    return homeVisible&&!toolId&&!query;
-  }
-
-  function syncRecentSection(){
-    const recentSection=section();
-    const allTools=document.querySelector('#allToolsSection');
-    const content=document.querySelector('#homeView .content');
-    if(!recentSection||!allTools||!content)return;
-
-    // 首页固定顺序：我的收藏 → 最近使用 → 全部工具。
-    if(recentSection.nextElementSibling!==allTools){
-      content.insertBefore(recentSection,allTools);
-    }
-    recentSection.style.scrollMarginTop='calc(var(--suria-topbar-height, 76px) + 18px)';
-    recentSection.classList.toggle('hidden',!isPlainHome());
-  }
-
-  renderSaved=function(){
-    currentRenderSaved();
-    syncRecentSection();
-  };
-
-  renderAll=function(query=''){
-    currentRenderAll(query);
-    syncRecentSection();
-  };
-
-  showHome=function(){
-    currentShowHome();
-    syncRecentSection();
-  };
-
-  showTool=function(id){
-    currentShowTool(id);
-    syncRecentSection();
-  };
-
-  const nav=document.querySelector('#nav');
-  nav?.addEventListener('click',event=>{
-    const item=event.target.closest('[data-anchor="recent"]');
-    if(!item)return;
-
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    goHome();
-
-    requestAnimationFrame(()=>requestAnimationFrame(()=>{
-      syncRecentSection();
-      section()?.scrollIntoView({behavior:'smooth',block:'start'});
-      document.querySelectorAll('#nav [data-anchor]').forEach(button=>{
-        button.classList.toggle('active',button.dataset.anchor==='recent');
-      });
-      document.querySelector('#sidebar')?.classList.remove('open');
-    }));
-  },true);
-
-  syncRecentSection();
-})();
 ;
 /* tool-quality.js */
 (()=>{
@@ -1933,6 +1458,7 @@ const first=tools.findIndex(t=>t.cat==='图片工具');if(first>=0){const imgs=t
       script.onerror=()=>{clearTimeout(timer);script.remove();reject(new Error(`加载失败：${src}`))};
       document.head.appendChild(script);
     });
+    task.catch(()=>loadedScripts.delete(src));
     loadedScripts.set(src,task);
     return task;
   }
@@ -2005,10 +1531,7 @@ const first=tools.findIndex(t=>t.cat==='图片工具');if(first>=0){const imgs=t
     status(root,'已填入示例内容','success');
   }
 
-  function resetTool(root,tool){
-    status(root,'正在重置…');
-    tool.render(root);
-  }
+
 
   function createOverview(root,tool){
     const guide=toolGuide(tool);
@@ -2023,7 +1546,7 @@ const first=tools.findIndex(t=>t.cat==='图片工具');if(first>=0){const imgs=t
     root.prepend(overview);
   }
 
-  function createToolbar(root,tool){
+  function createToolbar(root,tool,reset){
     const toolbar=document.createElement('section');
     toolbar.className='ux-tool-toolbar';
     toolbar.innerHTML=`
@@ -2040,7 +1563,7 @@ const first=tools.findIndex(t=>t.cat==='图片工具');if(first>=0){const imgs=t
       if(action==='sample')fillSample(root,tool);
       if(action==='copy')copyResult(root);
       if(action==='download')downloadTextResult(root,tool);
-      if(action==='reset')resetTool(root,tool);
+      if(action==='reset'){status(root,'正在重置…');reset()};
     });
   }
 
@@ -2130,12 +1653,14 @@ const first=tools.findIndex(t=>t.cat==='图片工具');if(first>=0){const imgs=t
       if(has)status(root,'处理完成，可以复制或下载结果','success');
     };
     const observer=new MutationObserver(update);
+    root.addEventListener('dispose',()=>observer.disconnect(),{once:true});
     outputs.forEach(output=>observer.observe(output,{childList:true,subtree:true,characterData:true,attributes:true}));
     update();
   }
 
   function bindShortcuts(root){
     root.addEventListener('keydown',event=>{
+      if(event.isComposing||event.keyCode===229)return;
       if((event.metaKey||event.ctrlKey)&&event.key==='Enter'){
         const run=$all('button',root).find(button=>button.matches('.primary,#go,#a,#toDate,#toTs')&&!button.closest('.ux-tool-toolbar'));
         if(run){event.preventDefault();run.click();status(root,'已通过快捷键执行','success')}
@@ -2143,17 +1668,17 @@ const first=tools.findIndex(t=>t.cat==='图片工具');if(first>=0){const imgs=t
     });
   }
 
-  function upgradeTool(root,tool){
+  function upgradeTool(root,tool,reset){
     root.className='ux-tool-root';
     createOverview(root,tool);
-    createToolbar(root,tool);
+    createToolbar(root,tool,reset);
     improveInputs(root,tool);
     observeResults(root);
     bindShortcuts(root);
     requestAnimationFrame(()=>root.classList.add('ux-ready'));
   }
 
-  function renderFailure(root,tool,error){
+  function renderFailure(root,tool,error,reset){
     console.error(`工具 ${tool.id} 初始化失败`,error);
     root.className='ux-tool-root ux-ready';
     root.innerHTML=`
@@ -2162,69 +1687,22 @@ const first=tools.findIndex(t=>t.cat==='图片工具');if(first>=0){const imgs=t
         <div><h3>${escapeHtml(tool.name)}暂时无法运行</h3><p>${escapeHtml(error?.message||'浏览器未提供所需能力')}</p><small>可刷新页面重试，或使用最新版 Chrome、Edge、Safari。</small></div>
         <button type="button" class="primary" data-retry>重新加载</button>
       </section>`;
-    $one('[data-retry]',root)?.addEventListener('click',()=>tool.render(root));
+    $one('[data-retry]',root)?.addEventListener('click',reset);
   }
 
-  function patchTools(){
-    tools.forEach(tool=>{
-      if(tool.__uxPatched)return;
-      const original=tool.render;
-      tool.render=function enhancedRender(root){
-        root.className='ux-tool-root ux-loading';
-        root.innerHTML='<div class="ux-loading-card"><span></span><b>正在准备工具…</b></div>';
-        Promise.resolve()
-          .then(()=>ensureDependency(tool))
-          .then(()=>{
-            root.innerHTML='';
-            original(root);
-            upgradeTool(root,tool);
-          })
-          .catch(error=>renderFailure(root,tool,error));
-      };
-      tool.__uxPatched=true;
-    });
+  window.renderSuriaTool=async(id,root,reset)=>{
+    const tool=tools.find(tool=>tool.id===id);
+    root.className='ux-tool-root ux-loading';
+    root.innerHTML='<div class="ux-loading-card"><span></span><b>正在准备工具…</b></div>';
+    try {
+      await ensureDependency(tool);
+      if(!root.isConnected)return;
+      root.replaceChildren();
+      tool.render(root);
+      upgradeTool(root,tool,reset);
+    } catch(error) {
+      if(root.isConnected)renderFailure(root,tool,error,reset);
+    }
   }
 
-  function improveHomeCards(){
-    $all('.tool-card').forEach(card=>{
-      if(card.dataset.uxCard)return;
-      card.dataset.uxCard='1';
-      card.tabIndex=0;
-      card.setAttribute('role','button');
-      const tool=tools.find(item=>item.id===card.dataset.id);
-      if(tool&&!$one('.ux-card-category',card))card.insertAdjacentHTML('beforeend',`<span class="ux-card-category">${escapeHtml(tool.cat)}</span>`);
-      card.addEventListener('keydown',event=>{
-        if((event.key==='Enter'||event.key===' ')&&!event.target.closest('button')){event.preventDefault();card.click()}
-      });
-    });
-  }
-
-  function improveSearch(){
-    const search=document.querySelector('.topbar .search');
-    const input=document.querySelector('#search');
-    if(!search||!input||search.querySelector('.ux-search-clear'))return;
-    const clear=document.createElement('button');
-    clear.type='button';
-    clear.className='ux-search-clear';
-    clear.setAttribute('aria-label','清空搜索');
-    clear.textContent='×';
-    clear.onclick=()=>{
-      input.value='';
-      input.dispatchEvent(new Event('input',{bubbles:true}));
-      input.focus();
-    };
-    search.appendChild(clear);
-    const sync=()=>clear.classList.toggle('show',!!input.value);
-    input.addEventListener('input',sync);
-    sync();
-  }
-
-  patchTools();
-
-  document.addEventListener('suria:ready',()=>{
-    improveHomeCards();
-    improveSearch();
-    const observer=new MutationObserver(()=>improveHomeCards());
-    ['allTools','favorites','recent'].map(id=>document.getElementById(id)).filter(Boolean).forEach(node=>observer.observe(node,{childList:true,subtree:true}));
-  },{once:true});
 })();

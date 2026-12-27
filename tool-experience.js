@@ -76,6 +76,7 @@
       script.onerror=()=>{clearTimeout(timer);script.remove();reject(new Error(`加载失败：${src}`))};
       document.head.appendChild(script);
     });
+    task.catch(()=>loadedScripts.delete(src));
     loadedScripts.set(src,task);
     return task;
   }
@@ -148,10 +149,7 @@
     status(root,'已填入示例内容','success');
   }
 
-  function resetTool(root,tool){
-    status(root,'正在重置…');
-    tool.render(root);
-  }
+
 
   function createOverview(root,tool){
     const guide=toolGuide(tool);
@@ -166,7 +164,7 @@
     root.prepend(overview);
   }
 
-  function createToolbar(root,tool){
+  function createToolbar(root,tool,reset){
     const toolbar=document.createElement('section');
     toolbar.className='ux-tool-toolbar';
     toolbar.innerHTML=`
@@ -183,7 +181,7 @@
       if(action==='sample')fillSample(root,tool);
       if(action==='copy')copyResult(root);
       if(action==='download')downloadTextResult(root,tool);
-      if(action==='reset')resetTool(root,tool);
+      if(action==='reset'){status(root,'正在重置…');reset()};
     });
   }
 
@@ -273,12 +271,14 @@
       if(has)status(root,'处理完成，可以复制或下载结果','success');
     };
     const observer=new MutationObserver(update);
+    root.addEventListener('dispose',()=>observer.disconnect(),{once:true});
     outputs.forEach(output=>observer.observe(output,{childList:true,subtree:true,characterData:true,attributes:true}));
     update();
   }
 
   function bindShortcuts(root){
     root.addEventListener('keydown',event=>{
+      if(event.isComposing||event.keyCode===229)return;
       if((event.metaKey||event.ctrlKey)&&event.key==='Enter'){
         const run=$all('button',root).find(button=>button.matches('.primary,#go,#a,#toDate,#toTs')&&!button.closest('.ux-tool-toolbar'));
         if(run){event.preventDefault();run.click();status(root,'已通过快捷键执行','success')}
@@ -286,17 +286,17 @@
     });
   }
 
-  function upgradeTool(root,tool){
+  function upgradeTool(root,tool,reset){
     root.className='ux-tool-root';
     createOverview(root,tool);
-    createToolbar(root,tool);
+    createToolbar(root,tool,reset);
     improveInputs(root,tool);
     observeResults(root);
     bindShortcuts(root);
     requestAnimationFrame(()=>root.classList.add('ux-ready'));
   }
 
-  function renderFailure(root,tool,error){
+  function renderFailure(root,tool,error,reset){
     console.error(`工具 ${tool.id} 初始化失败`,error);
     root.className='ux-tool-root ux-ready';
     root.innerHTML=`
@@ -305,69 +305,22 @@
         <div><h3>${escapeHtml(tool.name)}暂时无法运行</h3><p>${escapeHtml(error?.message||'浏览器未提供所需能力')}</p><small>可刷新页面重试，或使用最新版 Chrome、Edge、Safari。</small></div>
         <button type="button" class="primary" data-retry>重新加载</button>
       </section>`;
-    $one('[data-retry]',root)?.addEventListener('click',()=>tool.render(root));
+    $one('[data-retry]',root)?.addEventListener('click',reset);
   }
 
-  function patchTools(){
-    tools.forEach(tool=>{
-      if(tool.__uxPatched)return;
-      const original=tool.render;
-      tool.render=function enhancedRender(root){
-        root.className='ux-tool-root ux-loading';
-        root.innerHTML='<div class="ux-loading-card"><span></span><b>正在准备工具…</b></div>';
-        Promise.resolve()
-          .then(()=>ensureDependency(tool))
-          .then(()=>{
-            root.innerHTML='';
-            original(root);
-            upgradeTool(root,tool);
-          })
-          .catch(error=>renderFailure(root,tool,error));
-      };
-      tool.__uxPatched=true;
-    });
+  window.renderSuriaTool=async(id,root,reset)=>{
+    const tool=tools.find(tool=>tool.id===id);
+    root.className='ux-tool-root ux-loading';
+    root.innerHTML='<div class="ux-loading-card"><span></span><b>正在准备工具…</b></div>';
+    try {
+      await ensureDependency(tool);
+      if(!root.isConnected)return;
+      root.replaceChildren();
+      tool.render(root);
+      upgradeTool(root,tool,reset);
+    } catch(error) {
+      if(root.isConnected)renderFailure(root,tool,error,reset);
+    }
   }
 
-  function improveHomeCards(){
-    $all('.tool-card').forEach(card=>{
-      if(card.dataset.uxCard)return;
-      card.dataset.uxCard='1';
-      card.tabIndex=0;
-      card.setAttribute('role','button');
-      const tool=tools.find(item=>item.id===card.dataset.id);
-      if(tool&&!$one('.ux-card-category',card))card.insertAdjacentHTML('beforeend',`<span class="ux-card-category">${escapeHtml(tool.cat)}</span>`);
-      card.addEventListener('keydown',event=>{
-        if((event.key==='Enter'||event.key===' ')&&!event.target.closest('button')){event.preventDefault();card.click()}
-      });
-    });
-  }
-
-  function improveSearch(){
-    const search=document.querySelector('.topbar .search');
-    const input=document.querySelector('#search');
-    if(!search||!input||search.querySelector('.ux-search-clear'))return;
-    const clear=document.createElement('button');
-    clear.type='button';
-    clear.className='ux-search-clear';
-    clear.setAttribute('aria-label','清空搜索');
-    clear.textContent='×';
-    clear.onclick=()=>{
-      input.value='';
-      input.dispatchEvent(new Event('input',{bubbles:true}));
-      input.focus();
-    };
-    search.appendChild(clear);
-    const sync=()=>clear.classList.toggle('show',!!input.value);
-    input.addEventListener('input',sync);
-    sync();
-  }
-
-  patchTools();
-
-  document.addEventListener('suria:ready',()=>{
-    improveHomeCards();
-    improveSearch();
-    const observer=new MutationObserver(()=>improveHomeCards());
-    ['allTools','favorites','recent'].map(id=>document.getElementById(id)).filter(Boolean).forEach(node=>observer.observe(node,{childList:true,subtree:true}));
-  },{once:true});
 })();
